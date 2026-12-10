@@ -7,8 +7,8 @@ export const id = z
   .regex(/^[a-f0-9]{24}$/);
 const text = z.string().trim().min(1).max(80);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
-const currency = z.enum(supportedCurrencies);
-const money = z
+export const currency = z.enum(supportedCurrencies);
+export const money = z
   .string()
   .max(40)
   .regex(/^\d+(?:\.\d+)?$/);

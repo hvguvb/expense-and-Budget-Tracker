@@ -8,6 +8,7 @@ import {
   type Account,
 } from "./data";
 import { EntryEditor } from "./EntryEditor";
+import { transferCurrencies } from "./transferOptions";
 export function AccountsPage(props: Actions) {
   const { data, busy, run } = props;
   const [edit, setEdit] = useState<Account | "new" | null>(null),
@@ -48,6 +49,27 @@ export function AccountsPage(props: Actions) {
                 تعديل الحساب
               </button>
               <a href={"/transactions?accountId=" + a.id}>المعاملات</a>
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() => {
+                  const message = a.hasTransactions
+                    ? "حذف الحساب «" +
+                      a.name +
+                      "» من قائمة الحسابات وإجمالي أرصدتها؟ سيبقى سجل الدخل والمصروفات والتحويلات محفوظاً."
+                    : "حذف الحساب «" + a.name + "» نهائياً مع رصيده الافتتاحي؟";
+                  if (confirm(message))
+                    void run(
+                      () =>
+                        finance("/accounts/" + a.id, "DELETE", {
+                          version: a.version,
+                        }),
+                      "تم حذف الحساب.",
+                    );
+                }}
+              >
+                حذف الحساب
+              </button>
             </div>
           </article>
         ))}
@@ -63,8 +85,10 @@ export function AccountsPage(props: Actions) {
           ))}
         </section>
       )}
-      {data.accounts.items.length > 0 && (
+      {transferCurrencies(data.accounts.items).length > 0 ? (
         <button onClick={() => setTransfer(true)}>تحويل بين حسابين</button>
+      ) : (
+        <p>للتحويل بين حساباتك، أضف حسابين نشطين بالعملة نفسها.</p>
       )}
       {transfer && (
         <EntryEditor

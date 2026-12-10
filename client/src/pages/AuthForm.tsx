@@ -46,7 +46,7 @@ export function AuthForm({
     try {
       await api(path, "POST", body);
       if (path === "/login") {
-        location.assign("/transactions");
+        location.assign("/dashboard");
         return;
       }
       setNotice(

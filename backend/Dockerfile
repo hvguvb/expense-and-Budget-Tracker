@@ -6,4 +6,4 @@ COPY client/package.json client/
 RUN npm ci
 COPY . .
 WORKDIR /app/backend
-CMD ["node","--watch","--import","tsx","src/index.ts"]
+CMD ["node","../node_modules/tsx/dist/cli.mjs","watch","--clear-screen=false","src/index.ts"]

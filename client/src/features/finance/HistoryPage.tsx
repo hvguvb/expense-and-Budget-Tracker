@@ -1,6 +1,10 @@
 import { EntryTable } from "./EntryTable";
 import { useState, useEffect, useRef } from "react";
-import { HistoryFilters, initialFilters } from "./HistoryFilters";
+import {
+  HistoryFilters,
+  initialFilters,
+  type HistoryPeriod,
+} from "./HistoryFilters";
 import { Modal, CategoryOptions, Tag, Money } from "./Common";
 import { EntryEditor } from "./EntryEditor";
 import {
@@ -15,10 +19,20 @@ import {
 } from "./data";
 import { friendlyError } from "../../services/auth";
 export function HistoryPage(
-  props: Actions & { scope: "" | Kind; revision: number },
+  props: Actions & {
+    scope: "" | Kind;
+    revision: number;
+    period?: HistoryPeriod;
+    onSaved?: (entry: { currency: string; date: string }) => void;
+  },
 ) {
-  const { scope, data, revision, busy, run } = props;
-  const [f, setF] = useState(initialFilters),
+  const { scope, data, revision, busy, run, period } = props;
+  const [f, setF] = useState(() => {
+      const defaults = initialFilters();
+      return period
+        ? { ...defaults, ...period, categoryId: "", accountId: "" }
+        : defaults;
+    }),
     [query, setQuery] = useState(""),
     [page, setPage] = useState(1),
     [result, setResult] = useState<Page | null>(null),
@@ -35,6 +49,7 @@ export function HistoryPage(
   const params = new URLSearchParams(
     Object.entries({
       ...f,
+      ...period,
       type: scope || f.type,
       q: query,
       page: String(page),
@@ -86,18 +101,27 @@ export function HistoryPage(
   return (
     <>
       <div className="page-title">
-        <h1>{title}</h1>
-        <button onClick={() => setEdit("new")}>
-          {scope === "income"
-            ? "+ إضافة دخل"
-            : scope === "transfer"
-              ? "+ إضافة تحويل"
-              : "+ إضافة معاملة"}
-        </button>
+        {period ? (
+          <h2>
+            {title} · {period.currency}
+          </h2>
+        ) : (
+          <h1>{title}</h1>
+        )}
+        {!period && (
+          <button onClick={() => setEdit("new")}>
+            {scope === "income"
+              ? "+ إضافة دخل"
+              : scope === "transfer"
+                ? "+ إضافة تحويل"
+                : "+ إضافة معاملة"}
+          </button>
+        )}
       </div>
       <HistoryFilters
         data={data}
         scope={scope}
+        period={period}
         filter={f}
         change={(value) => {
           setPage(1);
@@ -193,6 +217,8 @@ export function HistoryPage(
           {...props}
           initial={edit === "new" ? undefined : edit}
           kind={scope || "expense"}
+          {...(period ? { defaultDate: period.to } : {})}
+          {...(props.onSaved ? { onSaved: props.onSaved } : {})}
           close={() => setEdit(null)}
         />
       )}
@@ -203,6 +229,12 @@ export function HistoryPage(
           busy={busy}
         >
           <dl>
+            {detail.isDemo && (
+              <>
+                <dt>البيانات</dt>
+                <dd>تجريبية</dd>
+              </>
+            )}
             <dt>النوع</dt>
             <dd>{types[detail.type]}</dd>
             <dt>المبلغ</dt>

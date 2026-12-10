@@ -1,4 +1,5 @@
 import { verifyFinance } from "./finance";
+import { verifyPlanning } from "./planning";
 import { test, expect } from "@playwright/test";
 import express from "express";
 import { createServer } from "node:http";
@@ -61,17 +62,30 @@ test("Arabic registration, verification, session renewal and password reset", as
     await page.getByRole("button", { name: "تأكيد البريد" }).click();
     await expect(page.getByRole("status")).toContainText("تم تأكيد");
     await page.getByRole("link", { name: "تسجيل الدخول" }).click();
-    async function login(value: string) {
+    async function login(value: string, first = false) {
       await page.getByLabel("البريد الإلكتروني").fill(email);
       await page.getByLabel("كلمة المرور", { exact: true }).fill(value);
       await page.getByRole("button", { name: "دخول", exact: true }).click();
+      if (first) {
+        await page.getByRole("button", { name: "تخطّي الإعداد" }).click();
+        await expect(page.getByText(/دفترك جاهز/)).toBeVisible();
+        await page
+          .getByRole("button", { name: "تجربة بيانات تجريبية" })
+          .click();
+        await expect(page.locator(".balance-panel")).toContainText("435,000");
+        page.once("dialog", (dialog) => dialog.accept());
+        await page
+          .getByRole("button", { name: "حذف البيانات التجريبية" })
+          .click();
+        await expect(page.getByText(/دفترك جاهز/)).toBeVisible();
+      }
       await expect(
-        page.getByRole("heading", { name: "سجل المعاملات" }),
+        page.getByRole("heading", { name: "لوحة التحكم" }),
       ).toBeVisible();
       await page.getByRole("link", { name: "جلساتي" }).click();
       await expect(page.getByText("جلستك الحالية")).toBeVisible();
     }
-    await login(password);
+    await login(password, true);
     const access = (await context.cookies()).find(
       (c) => c.name === "__Host-tracker-access",
     );
@@ -96,6 +110,8 @@ test("Arabic registration, verification, session renewal and password reset", as
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "إنهاء جميع الجلسات" }).click();
     await expect(page).toHaveURL(origin + "/login");
+    await test.step("Onboarding, income, budget warnings and period switching", () =>
+      verifyPlanning(page, origin, links));
   } finally {
     server.closeAllConnections();
     if (server.listening)

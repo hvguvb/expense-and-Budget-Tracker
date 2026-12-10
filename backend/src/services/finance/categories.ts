@@ -3,8 +3,9 @@ import type { z } from "zod";
 import { User } from "../../models/user.js";
 import { Category } from "../../models/category.js";
 import { Ledger } from "../../models/finance.js";
+import { Budget } from "../../models/budget.js";
 import * as v from "../../validators/finance.js";
-import { missing, invalid, revision, write } from "./common.js";
+import { missing, invalid, revision, stale, write } from "./common.js";
 const defaults = [
   ["expense", "طعام", "#bd4716", "🍽"],
   ["expense", "مواصلات", "#294cd4", "🚆"],
@@ -98,7 +99,10 @@ export function removeCategory(userId: string, id: string, version: number) {
     const row = await owned(userId, id, tx);
     revision(row.__v, version);
     if (row.isDefault) throw invalid("هذا تصنيف أساسي.");
-    if (await Ledger.exists({ userId, categoryId: id }).session(tx)) {
+    if (
+      (await Ledger.exists({ userId, categoryId: id }).session(tx)) ||
+      (await Budget.exists({ userId, categoryId: id }).session(tx))
+    ) {
       row.isArchived = true;
       await row.save({ session: tx });
       return { archived: true };
@@ -112,30 +116,41 @@ export function reorderCategories(
   items: z.infer<typeof v.selected>,
 ) {
   return write(userId, async (tx) => {
-    const rows = await Category.find({
-      userId,
-      _id: { $in: items.map((x) => x.id) },
-    })
+    const ordered = await Category.find({ userId })
+      .select("type sortOrder __v")
       .sort({ sortOrder: 1, _id: 1 })
-      .session(tx);
-    if (rows.length !== items.length) throw missing();
-    if (rows.some((r) => r.type !== rows[0]?.type))
+      .session(tx)
+      .lean();
+    const byId = new Map(ordered.map((row) => [String(row._id), row]));
+    const selected = items.map((item) => {
+      const row = byId.get(item.id);
+      if (!row) throw missing();
+      revision(row.__v, item.version);
+      return row;
+    });
+    const type = selected[0]!.type;
+    if (selected.some((row) => row.type !== type))
       throw invalid("اختر تصنيفات من النوع نفسه.");
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    for (const item of items) revision(byId.get(item.id)!.__v, item.version);
     // Replace just the selected slots, then normalize any tied legacy sort orders.
-    const ordered = await Category.find({ userId, type: rows[0]!.type })
-      .sort({ sortOrder: 1, _id: 1 })
-      .session(tx);
+    const slots = new Set(items.map((item) => item.id));
+    const changes = [];
     let next = 0;
-    for (const [position, existing] of ordered.entries()) {
-      const row = byId.has(existing.id)
-        ? byId.get(items[next++]!.id)!
+    const group = ordered.filter((row) => row.type === type);
+    for (const [position, existing] of group.entries()) {
+      const row = slots.has(String(existing._id))
+        ? selected[next++]!
         : existing;
       if (row.sortOrder !== position) {
-        row.sortOrder = position;
-        await row.save({ session: tx });
+        changes.push({
+          updateOne: {
+            filter: { _id: row._id, userId, __v: row.__v },
+            update: { $set: { sortOrder: position }, $inc: { __v: 1 } },
+          },
+        });
       }
     }
+    if (!changes.length) return;
+    const result = await Category.bulkWrite(changes, { session: tx });
+    if (result.matchedCount !== changes.length) throw stale();
   });
 }

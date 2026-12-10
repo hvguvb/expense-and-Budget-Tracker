@@ -62,6 +62,7 @@ export function EntryTable({
               </td>
               <td>
                 <strong>{types[r.type]}</strong>
+                {r.isDemo && <mark>تجريبي</mark>}
                 <small>{r.note || (r.source ? sources[r.source] : "")}</small>
               </td>
               <td>

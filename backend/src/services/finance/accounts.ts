@@ -4,7 +4,7 @@ import { Account, Ledger } from "../../models/finance.js";
 import * as v from "../../validators/finance.js";
 import { formatMinorUnits, type Currency } from "../../utils/money.js";
 import { minor, missing, oid, revision, write } from "./common.js";
-function opening(value: string, currency: Currency) {
+export function opening(value: string, currency: Currency) {
   return value.startsWith("-")
     ? -minor(value.slice(1), currency)
     : minor(value, currency);
@@ -26,7 +26,11 @@ export function editAccount(
   data: z.infer<typeof v.accountEdit>,
 ) {
   return write(userId, async (tx) => {
-    const row = await Account.findOne({ _id: id, userId }).session(tx);
+    const row = await Account.findOne({
+      _id: id,
+      userId,
+      isDeleted: { $ne: true },
+    }).session(tx);
     if (!row) throw missing();
     revision(row.__v, data.version);
     row.set({
@@ -39,10 +43,33 @@ export function editAccount(
     await row.save({ session: tx });
   });
 }
+export function removeAccount(userId: string, id: string, version: number) {
+  return write(userId, async (tx) => {
+    const row = await Account.findOne({
+      _id: id,
+      userId,
+      isDeleted: { $ne: true },
+    }).session(tx);
+    if (!row) throw missing();
+    revision(row.__v, version);
+    const used = await Ledger.exists({
+      userId,
+      $or: [{ accountId: id }, { fromAccountId: id }, { toAccountId: id }],
+    }).session(tx);
+    if (used) {
+      row.isArchived = true;
+      row.isDeleted = true;
+      await row.save({ session: tx });
+      return { deleted: true };
+    }
+    await row.deleteOne({ session: tx });
+    return { deleted: true };
+  });
+}
 export function balances(userId: string) {
   return mongoose.connection.transaction(
     async (session) => {
-      const accounts = await Account.find({ userId })
+      const accounts = await Account.find({ userId, isDeleted: { $ne: true } })
         .sort({ isArchived: 1, name: 1, _id: 1 })
         .session(session)
         .setOptions({ useBigInt64: true })
@@ -108,6 +135,7 @@ export function balances(userId: string) {
           currency,
           type: a.type,
           isArchived: a.isArchived,
+          hasTransactions: deltas.has(id + ":" + currency),
           version: a.__v,
           openingBalance: formatMinorUnits(a.openingBalance, currency),
           balance: formatMinorUnits(balance, currency),

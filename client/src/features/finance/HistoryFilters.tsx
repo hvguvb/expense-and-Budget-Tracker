@@ -13,6 +13,11 @@ export type Filter = {
   sort: string;
   direction: string;
 };
+export interface HistoryPeriod {
+  currency: string;
+  from: string;
+  to: string;
+}
 export function initialFilters(): Filter {
   const url = new URLSearchParams(location.search);
   return {
@@ -34,17 +39,26 @@ export function HistoryFilters({
   filter: f,
   change,
   scope,
+  period,
 }: {
   data: Data;
   filter: Filter;
   change: (f: Filter) => void;
   scope: string;
+  period?: HistoryPeriod | undefined;
 }) {
+  const accountCurrency = data.accounts.items.find(
+    (account) => account.id === f.accountId,
+  )?.currency;
   const put = (key: keyof Filter, value: string) => {
     const next = { ...f, [key]: value };
     if (key === "type") next.categoryId = "";
+    if (key === "accountId")
+      next.currency =
+        data.accounts.items.find((a) => a.id === value)?.currency ?? "";
     if ((next.min || next.max || next.sort === "amount") && !next.currency)
-      next.currency = data.currency;
+      next.currency = accountCurrency ?? data.currency;
+    if (period) next.currency = period.currency;
     change(next);
   };
   return (
@@ -96,17 +110,20 @@ export function HistoryFilters({
               onChange={(e) => put("accountId", e.target.value)}
             >
               <option value="">الكل</option>
-              {data.accounts.items.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </option>
-              ))}
+              {data.accounts.items
+                .filter((a) => !period || a.currency === period.currency)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {a.currency}
+                  </option>
+                ))}
             </select>
           </label>
           <label>
             من تاريخ
             <input
               type="date"
+              readOnly={!!period}
               value={f.from}
               onChange={(e) => put("from", e.target.value)}
             />
@@ -115,6 +132,7 @@ export function HistoryFilters({
             إلى تاريخ
             <input
               type="date"
+              readOnly={!!period}
               value={f.to}
               onChange={(e) => put("to", e.target.value)}
             />
@@ -122,7 +140,8 @@ export function HistoryFilters({
           <label>
             العملة
             <select
-              value={f.currency}
+              value={accountCurrency ?? f.currency}
+              disabled={!!accountCurrency || !!period}
               onChange={(e) => put("currency", e.target.value)}
             >
               <option value="">كل العملات</option>

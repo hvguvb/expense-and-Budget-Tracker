@@ -12,14 +12,20 @@ import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
 import { HistoryPage } from "./HistoryPage";
 import "./workspace.css";
+import { PlanningPage } from "../planning/PlanningPage";
+import { Onboarding } from "../planning/Onboarding";
+import "../planning/planning.css";
 const pages = {
+  "/dashboard": "لوحة التحكم",
+  "/budgets": "الميزانيات",
   "/transactions": "المعاملات",
   "/income": "الدخل",
   "/accounts": "الحسابات",
   "/transfers": "التحويلات",
   "/categories": "التصنيفات",
 };
-export const isFinance = (p: string) => Object.hasOwn(pages, p);
+export const isFinance = (p: string) =>
+  p === "/onboarding" || Object.hasOwn(pages, p);
 export function Workspace({ path }: { path: string }) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
@@ -33,9 +39,19 @@ export function Workspace({ path }: { path: string }) {
       finance<Category[]>("/categories"),
       api("/me", "GET", undefined, true),
     ]);
-    setData({ accounts, categories, currency: me.preferredCurrency });
+    if (path === "/dashboard" && me.onboarding === "pending") {
+      location.replace("/onboarding");
+      return;
+    }
+    setData({
+      userId: me.id,
+      accounts,
+      categories,
+      currency: me.preferredCurrency,
+      onboarding: me.onboarding,
+    });
     bump((r) => r + 1);
-  }, []);
+  }, [path]);
   const start = useCallback(async () => {
     setError("");
     try {
@@ -76,24 +92,28 @@ export function Workspace({ path }: { path: string }) {
     <Feedback.Provider value={error}>
       <div className="finance">
         <header className="masthead">
-          <a href="/transactions" className="brand">
+          <a href="/dashboard" className="brand">
             <span className="book" aria-hidden="true" />
             دفتر الميزانية
           </a>
           <a href="/sessions">جلساتي</a>
         </header>
-        <div className="ledger-layout">
-          <nav className="ledger-nav" aria-label="دفتر الميزانية">
-            {Object.entries(pages).map(([p, n]) => (
-              <a
-                href={p}
-                key={p}
-                aria-current={path === p ? "page" : undefined}
-              >
-                {n}
-              </a>
-            ))}
-          </nav>
+        <div
+          className={path === "/onboarding" ? "setup-layout" : "ledger-layout"}
+        >
+          {path !== "/onboarding" && (
+            <nav className="ledger-nav" aria-label="دفتر الميزانية">
+              {Object.entries(pages).map(([p, n]) => (
+                <a
+                  href={p}
+                  key={p}
+                  aria-current={path === p ? "page" : undefined}
+                >
+                  {n}
+                </a>
+              ))}
+            </nav>
+          )}
           <main className="ledger-content">
             {error && (
               <p role="alert">
@@ -106,7 +126,15 @@ export function Workspace({ path }: { path: string }) {
             {notice && <p role="status">{notice}</p>}
             {!data && !error && <p role="status">جارٍ فتح الدفتر…</p>}
             {props &&
-              (path === "/accounts" ? (
+              (path === "/onboarding" ? (
+                <Onboarding {...props} />
+              ) : path === "/dashboard" || path === "/budgets" ? (
+                <PlanningPage
+                  {...props}
+                  revision={revision}
+                  budgets={path === "/budgets"}
+                />
+              ) : path === "/accounts" ? (
                 <AccountsPage {...props} />
               ) : path === "/categories" ? (
                 <CategoriesPage {...props} />

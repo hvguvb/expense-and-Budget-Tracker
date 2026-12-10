@@ -236,7 +236,7 @@ button:active:enabled {
 }
 button:disabled {
   background: #626a97;
-  cursor: wait;
+  cursor: not-allowed;
 }
 form > button {
   margin-block: 5px 0;

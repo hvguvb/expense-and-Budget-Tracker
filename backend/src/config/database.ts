@@ -1,4 +1,5 @@
 import { Account, Ledger, CreationRequest } from "../models/finance.js";
+import { Budget, BudgetPlan } from "../models/budget.js";
 import mongoose from "mongoose";
 import { User } from "../models/user.js";
 import { Session } from "../models/session.js";
@@ -18,6 +19,8 @@ export async function connectDatabase(uri: string) {
       User.createIndexes(),
       Account.createIndexes(),
       Ledger.createIndexes(),
+      Budget.createIndexes(),
+      BudgetPlan.createIndexes(),
       CreationRequest.createIndexes(),
       Session.createIndexes(),
       ActionToken.createIndexes(),

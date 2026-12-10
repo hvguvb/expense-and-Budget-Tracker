@@ -19,6 +19,7 @@ export const sources = {
 };
 export type Kind = keyof typeof types;
 export interface Account {
+  hasTransactions?: boolean;
   id: string;
   name: string;
   currency: string;
@@ -40,6 +41,7 @@ export interface Category {
   __v: number;
 }
 export interface Entry {
+  isDemo: boolean;
   id: string;
   type: Kind;
   currency: string;
@@ -72,6 +74,8 @@ export interface Page {
   totalPages: number;
 }
 export interface Data {
+  userId?: string;
+  onboarding?: "pending" | "optional" | "completed";
   accounts: Accounts;
   categories: Category[];
   currency: string;
@@ -108,7 +112,7 @@ export function day() {
 }
 export function entryAccounts(e: Entry, accounts: Account[]) {
   const name = (id: string | null) =>
-    accounts.find((a) => a.id === id)?.name ?? "بلا حساب";
+    accounts.find((a) => a.id === id)?.name ?? (id ? "حساب محذوف" : "بلا حساب");
   return e.type === "transfer"
     ? name(e.fromAccountId) + " ← " + name(e.toAccountId)
     : name(e.accountId);

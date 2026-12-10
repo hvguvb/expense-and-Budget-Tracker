@@ -50,6 +50,7 @@ const accounts = new Schema(
     currency: { ...currency, immutable: true },
     color: { type: String, required: true },
     isArchived: { type: Boolean, default: false },
+    isDeleted: { type: Boolean, default: false },
   },
   options,
 );
@@ -69,6 +70,7 @@ export interface LedgerFields {
   fromAccountId: Types.ObjectId | null;
   toAccountId: Types.ObjectId | null;
   isRecurring: boolean;
+  isDemo: boolean;
   recurrenceRule: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -91,6 +93,7 @@ const schema = new Schema<LedgerFields>(
     fromAccountId: ref("Account"),
     toAccountId: ref("Account"),
     isRecurring: { type: Boolean, default: false },
+    isDemo: { type: Boolean, default: false },
     recurrenceRule: { type: String, default: null },
   },
   { ...options, discriminatorKey: "type" },
@@ -105,6 +108,10 @@ for (const field of [
 ])
   schema.index({ userId: 1, [field]: 1, date: -1, _id: -1 });
 schema.index({ userId: 1, date: -1, _id: -1 });
+schema.index(
+  { userId: 1, isDemo: 1 },
+  { partialFilterExpression: { isDemo: true } },
+);
 schema.index({ userId: 1, currency: 1, amount: 1, _id: 1 });
 export const Ledger = model("Transaction", schema);
 export const Income = Ledger.discriminator("Income", new Schema({}), "income");

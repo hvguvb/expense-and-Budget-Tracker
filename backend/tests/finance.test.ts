@@ -2,80 +2,10 @@ import { beforeAll, afterAll, it, expect } from "vitest";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
-import { createApp } from "../src/app.js";
 import { connectDatabase, disconnectDatabase } from "../src/config/database.js";
-import { authConfig } from "../src/config/auth.js";
-import { nonce, sign } from "../src/utils/authCrypto.js";
-import { Session } from "../src/models/session.js";
-import { User } from "../src/models/user.js";
 import { Ledger } from "../src/models/finance.js";
-const cfg = authConfig({
-  NODE_ENV: "test",
-  AUTH_SECRET: nonce(),
-  CLIENT_URL: "http://localhost:5173",
-});
-const app = createApp(cfg);
+import { actor, acct, app } from "./financeFixture.js";
 let db: MongoMemoryReplSet;
-async function actor() {
-  const user = await User.create({
-    name: "اختبار",
-    email: randomUUID() + "@example.test",
-    passwordHash: "fixture",
-  });
-  const session = await Session.create({
-    userId: user._id,
-    refreshTokenHash: nonce(),
-    userAgent: "test",
-    ipAddress: "127.0.0.1",
-    expiresAt: new Date(Date.now() + 60000 * 60),
-  });
-  const token = await sign(
-    cfg,
-    "access",
-    user.id,
-    session.id,
-    Date.now() + 60000 * 15,
-  );
-  const csrf = await request(app).get("/api/v1/auth/csrf");
-  const cookie =
-    (csrf.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0] +
-    "; tracker-access=" +
-    token;
-  function req(method: "get" | "post" | "put" | "delete", path: string) {
-    const client = request(app);
-    return client[method]("/api/v1" + path)
-      .set("Cookie", cookie)
-      .set("Origin", cfg.CLIENT_URL)
-      .set("X-CSRF-Token", csrf.body.csrfToken)
-      .set("Idempotency-Key", randomUUID());
-  }
-  await req("post", "/finance/init").expect(204);
-  const cats = (await req("get", "/categories").expect(200)).body as {
-    _id: string;
-    type: string;
-  }[];
-  return {
-    req,
-    user,
-    expense: cats.find((c) => c.type === "expense")!._id,
-    income: cats.find((c) => c.type === "income")!._id,
-  };
-}
-type Actor = Awaited<ReturnType<typeof actor>>;
-async function acct(a: Actor, currency = "USD", openingBalance = "0") {
-  return (
-    await a
-      .req("post", "/accounts")
-      .send({
-        name: "حساب",
-        type: "bank",
-        currency,
-        openingBalance,
-        color: "#314ef2",
-      })
-      .expect(201)
-  ).body.id as string;
-}
 const base = {
   date: "2026-02-28",
   amount: "9.99",
@@ -337,6 +267,15 @@ it("keeps catalog initialization idempotent, reorders custom categories and arch
     order.findIndex((c) => c._id === x),
   );
   await a
+    .req("post", "/categories/reorder")
+    .send({
+      items: [
+        { id: x, version: 0 },
+        { id: y, version: 0 },
+      ],
+    })
+    .expect(409);
+  await a
     .req("put", "/categories/" + x)
     .send({
       icon: "✦",
@@ -402,4 +341,131 @@ it("bulk changes categories and deletes only selected current versions", async (
 it("requires authentication for reads and CSRF protection for writes", async () => {
   await request(app).get("/api/v1/accounts").expect(401);
   await request(app).post("/api/v1/expenses").send(base).expect(403);
+});
+
+it("deletes unused and archived accounts while preserving transfer history and enforcing ownership", async () => {
+  const a = await actor(),
+    b = await actor();
+  const unused = await acct(a, "USD", "200");
+  const path = "/accounts/" + unused;
+  await b.req("delete", path).send({ version: 0 }).expect(404);
+  await a.req("delete", path).send({ version: 1 }).expect(409);
+  expect((await a.req("get", "/accounts")).body.items[0].hasTransactions).toBe(
+    false,
+  );
+  await a
+    .req("delete", path)
+    .send({ version: 0 })
+    .expect(200, { deleted: true });
+  expect((await a.req("get", "/accounts")).body.items).toHaveLength(0);
+  const fromAccountId = await acct(a, "USD", "100"),
+    toAccountId = await acct(a);
+  await a
+    .req("post", "/transfers")
+    .send({
+      ...base,
+      currency: "USD",
+      amount: "20",
+      fromAccountId,
+      toAccountId,
+    })
+    .expect(201);
+  for (const id of [fromAccountId, toAccountId]) {
+    const current = (await a.req("get", "/accounts")).body.items.find(
+      (r: { id: string }) => r.id === id,
+    );
+    await a
+      .req("put", "/accounts/" + id)
+      .send({
+        name: current.name,
+        type: current.type,
+        color: current.color,
+        openingBalance: current.openingBalance,
+        isArchived: true,
+        version: current.version,
+      })
+      .expect(204);
+    await a
+      .req("delete", "/accounts/" + id)
+      .send({ version: 1 })
+      .expect(200, { deleted: true });
+    await a
+      .req("delete", "/accounts/" + id)
+      .send({ version: 2 })
+      .expect(404);
+  }
+  const result = (await a.req("get", "/accounts")).body;
+  expect(result.items).toHaveLength(0);
+  expect(result.totals).toEqual([]);
+  expect((await a.req("get", "/transfers")).body.totalItems).toBe(1);
+  await a
+    .req("post", "/expenses")
+    .send({ ...base, categoryId: a.expense, accountId: fromAccountId })
+    .expect(404);
+});
+
+it("updates both transfer legs on edits and restores balances on deletion", async () => {
+  const a = await actor();
+  const bank = await acct(a, "USD", "100");
+  const cash = await acct(a);
+  const data = { ...base, fromAccountId: bank, toAccountId: cash };
+  const row = (await a.req("post", "/transfers").send(data).expect(201)).body;
+  const path = "/transfers/" + row.id;
+  const edited = (
+    await a
+      .req("put", path)
+      .send({
+        version: row.version,
+        data: { ...data, amount: "25.30" },
+      })
+      .expect(200)
+  ).body;
+  for (const accountId of [bank, cash]) {
+    const result = await a
+      .req("get", "/transfers?accountId=" + accountId)
+      .expect(200);
+    expect(result.body.items).toMatchObject([{ id: row.id, amount: "25.30" }]);
+  }
+  async function checkBalances(bankBalance: string, cashBalance: string) {
+    const accounts = (await a.req("get", "/accounts").expect(200)).body;
+    expect(accounts.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: bank, balance: bankBalance }),
+        expect.objectContaining({ id: cash, balance: cashBalance }),
+      ]),
+    );
+    expect(accounts.totals).toEqual([{ currency: "USD", balance: "100.00" }]);
+  }
+  await checkBalances("74.70", "25.30");
+  await a.req("delete", path).send({ version: row.version }).expect(409);
+  await a.req("delete", path).send({ version: edited.version }).expect(204);
+  await checkBalances("100.00", "0.00");
+});
+
+it("rejects another user's transfer accounts, edits, deletion and duplication", async () => {
+  const a = await actor(),
+    b = await actor();
+  const fromAccountId = await acct(a),
+    toAccountId = await acct(a),
+    foreign = await acct(b);
+  const data = { ...base, fromAccountId, toAccountId };
+  const row = (await a.req("post", "/transfers").send(data).expect(201)).body;
+  const path = "/transfers/" + row.id;
+  for (const change of [{ fromAccountId: foreign }, { toAccountId: foreign }]) {
+    await a
+      .req("post", "/transfers")
+      .send({ ...data, ...change })
+      .expect(404);
+    await a
+      .req("put", path)
+      .send({ version: row.version, data: { ...data, ...change } })
+      .expect(404);
+  }
+  await b.req("put", path).send({ version: row.version, data }).expect(404);
+  await b.req("delete", path).send({ version: row.version }).expect(404);
+  await b.req("post", "/transactions/" + row.id + "/duplicate").expect(404);
+  await a.req("get", path).expect(200);
+  expect(
+    (await b.req("get", "/transactions").expect(200)).body.totalItems,
+  ).toBe(0);
 });

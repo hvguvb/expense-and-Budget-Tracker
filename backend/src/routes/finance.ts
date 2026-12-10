@@ -12,6 +12,7 @@ import {
   balances,
   createAccount,
   editAccount,
+  removeAccount,
 } from "../services/finance/accounts.js";
 import {
   categories,
@@ -30,6 +31,7 @@ import {
 } from "../services/finance/entries.js";
 import { history } from "../services/finance/history.js";
 import * as v from "../validators/finance.js";
+import { planningRoutes } from "./planning.js";
 export function financeRoutes(cfg: AuthConfig) {
   const router = express.Router(),
     cookies = browserCookies(cfg);
@@ -54,6 +56,7 @@ export function financeRoutes(cfg: AuthConfig) {
     ).userId;
     next();
   });
+  router.use(planningRoutes);
   router.post("/finance/init", async (_req, res) => {
     await initCategories(res.locals.owner);
     res.sendStatus(204);
@@ -77,6 +80,16 @@ export function financeRoutes(cfg: AuthConfig) {
   router.get("/categories", async (_req, res) =>
     res.json(await categories(res.locals.owner)),
   );
+  router.delete("/accounts/:id", async (req, res) => {
+    const body = z.strictObject({ version: v.version }).parse(req.body);
+    res.json(
+      await removeAccount(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        body.version,
+      ),
+    );
+  });
   router.post("/categories", async (req, res) =>
     res
       .status(201)

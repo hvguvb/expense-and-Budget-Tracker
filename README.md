@@ -1,6 +1,6 @@
 # Expense and Budget Tracker
 
-## Phases 1 through 4
+## Phases 1 through 5
 
 An npm workspace with a React and Vite client and an Express API. The Arabic start page checks the live API through Vite's same-origin proxy. GET /api/v1/health reports process liveness. The API connects to MongoDB, creates its required indexes, then starts listening. GET /api/v1/ready checks the active connection with a bounded database ping and returns 200 (ready) or 503 (unavailable).
 
@@ -193,15 +193,19 @@ Open http://localhost:5173/login. For a newly registered account, verify the ema
 2. In **التصنيفات**, create an expense category named كتب and choose its color. In **المعاملات**, add a 15.20 USD expense in كتب, using cash. Give it a note.
 3. In **الدخل**, add 42.20 USD of freelance income to the bank account. In **التحويلات**, transfer 10.00 USD from bank to cash.
 4. In **الحسابات** check cash = 94.80, bank = 32.20 and USD total = 127.00. In **المعاملات** all three transactions are visible. Filtering to expenses returns only the 15.20 expense.
-5. Search for the expense note, open **عرض**, then edit, duplicate or delete it. Select multiple rows to change their category or delete them together. A bulk category change requires records of the same income/expense type.
-6. Try deleting كتب while the original expense still uses it. It becomes archived. You can still read the historical transaction. Edit the category to restore it.
-7. To stop the stack while preserving the database volume, run `docker compose down`.
+5. In **الحسابات**, open **المعاملات** on the cash account. Expand **التصفية والترتيب**, choose **المبلغ** under **ترتيب حسب** and check the currency shows USD. Enter 12 in **أقل مبلغ**. Only the 15.20 expense should remain.
+6. Return to **المعاملات** from the navigation, search for the expense note, open **عرض** and click **نسخ المعاملة**. Select the copy and change its category. Select the copy again and confirm **حذف المحدد**. Check that the original is still visible.
+7. Try deleting كتب while the original expense still uses it. It becomes archived. You can still read the historical transaction. Edit the category to restore it.
+8. In **التصنيفات** choose **دخل** and move **عمل حر** above **راتب**. Open **الدخل** and choose **إضافة دخل**. Verify that the initial source and category both show **راتب**. Change the source to **عمل حر** and check the category follows. Close without saving.
+9. To stop the stack while preserving the database volume, run `docker compose down`.
 
 For native development, use the replica-set instructions above and `npm run dev`. The backend requires transactions for edits involving multiple documents.
 
 ### Financial rules
 
 All account balances are computed on the server from opening balances, signed income/expense amounts and both sides of transfers. An income or expense can have no account. The account summary includes a separate unassigned net amount and includes it in that currency's total. Archived accounts stay in historical balances. Account currency is immutable. Negative opening balances are supported, and the ledger permits an overdrawn account.
+
+Every active or archived account has a confirmed حذف الحساب action. DELETE /api/v1/accounts/:id accepts its current version. An unused account is removed. An account with transactions is marked deleted internally to preserve the historical references. Deleted accounts disappear from the account list and its balance totals, and cannot receive new transactions or be edited. Existing income, expense and transfer records remain available, labelled حساب محذوف in the transaction list. Historical transaction edits can retain their original deleted account reference. Dashboard income, expenses and savings continue to include those historical records.
 
 A transfer is one ledger document with two distinct accounts of the same currency. MongoDB discriminators identify Income, Expense and Transfer in the transactions collection. Money is stored as BSON long. Aggregation uses exact decimal arithmetic for sums and returns display strings. Entered dates use YYYY-MM-DD. Cross-currency transfers require exchange-rate support and are rejected. Income supports multiple sources; Phase 4 entries are recorded individually. Default categories are Arabic, private to each user, and initialized once. Custom categories can be renamed, reordered, archived or restored. Deleting an unused custom category removes it; deleting a used category archives it.
 
@@ -239,3 +243,77 @@ npm run build
 ```
 
 The Supertest finance suite provisions two separate users in an isolated temporary replica set and exercises the protected API. The browser suite uses the Arabic UI to create accounts and a category, record income, an expense and a transfer, search history and inspect the balances at desktop and mobile widths.
+
+## Phase 5 dashboard, onboarding and budgets
+
+Open http://localhost:5173/dashboard after signing in. Newly registered users complete or skip the four-step onboarding flow first. Existing users can choose إعداد الدفتر from the dashboard. Setup records received salary or other income once on today's date, optionally creates an account and saves a percentage plan. Repeated submissions with the same Idempotency-Key and payload return the original success. Setup writes are atomic. Enter the account balance before the recorded income to avoid counting it twice.
+
+### Startup commands
+
+Open Docker Desktop, then open the VS Code integrated PowerShell terminal in the project folder.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\onjar\OneDrive\Desktop\expense and Budget Tracker'
+docker compose up --build -d
+docker compose ps
+(Invoke-RestMethod http://localhost:5173/api/v1/ready).status
+```
+
+The readiness response should be ready. Open http://localhost:5173/dashboard. Later restarts require only docker compose up -d.
+
+### Financial conventions
+
+Dashboard balance includes recorded income minus expenses through the selected period end. Account opening balances appear on the accounts page. Transfers are excluded from dashboard income, spending and savings. Currency views are independent. Monthly income includes every source and multiple salary records.
+
+The dashboard displays the recorded balances of all currencies together as separate clickable cards, calculated through the selected period end. For example, 2000 SYP salary plus a 500 SYP gift produces a 2500 SYP balance, while 200 USD stays in its own card. Select a card to view that currency's monthly summary and transaction list. Use إضافة معاملة to record income or an expense in the selected currency. Use عرض, then تعديل or حذف المعاملة in the dashboard list to manage individual records. Changing an income amount or adding an expense recalculates the cards and summary on the server. The list follows the dashboard's selected month and currency and uses server-side pagination.
+
+Dates use the browser's IANA timezone sent to the API and validated on the server. Weeks start on Saturday. A past month shows its final day's expenses and its final week's expenses. Current-month comparisons use the matching elapsed days of the previous month, bounded by that month's length. Past months compare complete months. A percentage change or savings rate is unavailable when its denominator is zero.
+
+Automatic budget shares must total exactly 100 percent. A saved percentage plan applies from its month onward until superseded. Amounts recalculate from actual monthly income. Fixed amounts apply to the selected month only. Allocation uses integer minor units and distributes leftover cents by largest fractional share with category ID as a stable tie breaker.
+
+Carry-forward defaults to disabled. Enabling it on a month's plan carries positive unused base allocation into the next month in the same currency. Previously carried amounts expire after that month. Historical edits recalculate carry-forward. Remaining monthly budget subtracts all expenses, including categories without an allocation. Projected spending is an estimate using elapsed days. Budget alerts appear at the configured threshold, at 100 percent and over budget.
+
+Demo data is created only by choosing تجربة بيانات تجريبية on an empty dashboard. The banner and transaction rows label it as demo. Its removal action deletes only this user's demo rows and duplicates of those rows. No recurring transaction or savings-goal controls are displayed in Phase 5. Those services follow in their scheduled phases.
+
+### Manual verification
+
+1. Register a fresh test user. Verify their email using the development link from docker compose logs -f api, then sign in.
+2. Select USD, continue and enter salary 1000. Continue to the budget step. Change food from 25 to 24 percent and continue. Check that the server reports a 99-percent total while preserving the form.
+3. Restore food to 25, continue, create an account with opening balance 0 and save. Check dashboard income and balance are both 1000.00 USD and the monthly budget totals 1000.00 USD.
+4. Add a 200.00 USD food expense using that account. Check balance and savings are 800.00 USD, savings rate is 80 percent and the food budget warning appears at 80 percent.
+5. Open إدارة الميزانية. Change to fixed amounts, enter 150 for food, leave other amount fields blank, enable carry-forward and save. Check the food row says تجاوزت الميزانية and shows -50.00 remaining. Reload and verify it persists.
+6. Select February 2024 and verify the period is empty. Switch to EUR and verify USD amounts are excluded. Return to the current month and USD to see your original records.
+7. Open the app at 360px width. Verify navigation wraps, cards fit the screen and budget forms remain usable. Open a dialog, use Tab to navigate inside it and Escape to close it.
+8. With a second new user, skip setup and choose تجربة بيانات تجريبية. Verify the banner and labelled transactions. Choose حذف البيانات التجريبية and confirm the empty state returns.
+
+### Automated verification
+
+Run these commands from the project root. Tests start their own isolated temporary database and never use the application's MongoDB URI.
+
+```powershell
+$env:MONGOMS_SYSTEM_BINARY='C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe'
+npm test
+npm run test:e2e
+npm run typecheck
+npm run lint
+npm run format:check
+npm run build
+```
+
+The binary override above uses the MongoDB executable installed on this PC. On another machine omit the override to let the test runner download its configured test binary.
+
+### Phase 5 API
+
+All routes require the existing authentication cookies. Writes require Origin and X-CSRF-Token headers.
+
+| Method and route                 | Request and result                                                                                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /api/v1/dashboard            | month YYYY-MM, currency and optional IANA timezone query. Returns income, expenses, balance, savings, comparison, category budget progress and insights                                                         |
+| GET /api/v1/budgets              | Same period query. Returns the effective plan and calculated progress                                                                                                                                           |
+| PUT /api/v1/budgets              | month, currency, timezone, mode percentage or fixed, revision from GET (null for a new plan), carryForward and items. Each item has categoryId, alertPercent, and percent or decimal-string amount. Returns 204 |
+| POST /api/v1/onboarding/validate | Validates currency and income or a percentage items array. Returns 204 or a friendly validation error                                                                                                           |
+| POST /api/v1/onboarding          | currency, optional timezone, income, account and percentage items. Requires UUID Idempotency-Key. Returns 204                                                                                                   |
+| POST /api/v1/demo                | currency and optional timezone. Creates labelled demo transactions only in an empty ledger. Returns 204                                                                                                         |
+| DELETE /api/v1/demo              | Removes the authenticated user's demo transactions and their duplicates. Returns 204                                                                                                                            |
+
+Stale revisions and conflicting setup replays return 409. Invalid amounts, dates, timezone or percentage totals return 400. Foreign or missing categories return 404.

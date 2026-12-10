@@ -91,6 +91,9 @@
 .finance button:disabled {
   opacity: 0.55;
 }
+.finance button[aria-busy="true"] {
+  cursor: progress;
+}
 .finance .check {
   display: flex;
   align-items: center;

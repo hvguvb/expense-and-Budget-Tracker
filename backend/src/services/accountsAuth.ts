@@ -53,7 +53,12 @@ export async function register(
   const passwordHash = await hashPassword(password);
   try {
     const token = await mongoose.connection.transaction(async (txn) => {
-      const user = new User({ name, email, passwordHash });
+      const user = new User({
+        name,
+        email,
+        passwordHash,
+        onboarding: "pending",
+      });
       await user.save({ session: txn });
       return issue(user.id, "verify_email", txn);
     });

@@ -31,6 +31,7 @@ export function display(row: LedgerFields & { _id: unknown; __v: number }) {
     toAccountId: row.toAccountId ? String(row.toAccountId) : null,
     source: row.source,
     isRecurring: row.isRecurring,
+    isDemo: Boolean(row.isDemo),
     recurrenceRule: row.recurrenceRule,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -84,15 +85,18 @@ async function fields(
         ? [data.accountId]
         : [];
   if (ids.length) {
-    const accounts = await Account.find({ userId, _id: { $in: ids } }).session(
-      tx,
-    );
+    const accounts = await Account.find({
+      userId,
+      _id: { $in: ids },
+    }).session(tx);
     if (accounts.length !== ids.length) throw missing();
     const oldIds = [
       original?.accountId,
       original?.fromAccountId,
       original?.toAccountId,
     ].map(String);
+    if (accounts.some((a) => a.isDeleted && !oldIds.includes(a.id)))
+      throw missing();
     if (
       accounts.some(
         (a) =>
@@ -153,14 +157,19 @@ export function createEntry(
       if (!original) throw new AuthError(410, "حُذفت المعاملة السابقة.");
       return display(original);
     }
-    const data =
+    const copied =
       "duplicate" in input
-        ? asInput(await owned(userId, input.duplicate, undefined, tx))
-        : input;
+        ? await owned(userId, input.duplicate, undefined, tx)
+        : null;
+    const data = "duplicate" in input ? asInput(copied!) : input;
     const model = { income: Income, expense: Expense, transfer: Transfer }[
       data.type
     ];
-    const row = new model({ ...(await fields(userId, data, tx)), userId });
+    const row = new model({
+      ...(await fields(userId, data, tx)),
+      userId,
+      isDemo: copied?.isDemo ?? false,
+    });
     await row.save({ session: tx });
     await new CreationRequest({
       userId,
