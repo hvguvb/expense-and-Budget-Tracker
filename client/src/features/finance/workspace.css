@@ -1,0 +1,287 @@
+.finance {
+  min-height: 100svh;
+  background: var(--paper);
+}
+.ledger-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: calc(100svh - 66px);
+}
+.ledger-nav {
+  background: #111;
+  color: #fff;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ledger-nav a {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  padding: 10px 14px;
+  font-weight: 750;
+}
+.ledger-nav a[aria-current="page"] {
+  color: #111;
+  background: var(--sun);
+  box-shadow: 3px 3px 0 #888;
+}
+.ledger-nav a:hover {
+  text-decoration: underline;
+}
+.ledger-content {
+  width: 100%;
+  max-width: 1500px;
+  margin-inline: auto;
+  padding: clamp(18px, 3.5vw, 56px);
+  min-width: 0;
+}
+.page-title,
+.dialog-head,
+.pager,
+.category-list li,
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page-title {
+  margin-bottom: 26px;
+}
+.tools {
+  justify-content: flex-start;
+}
+.finance :is(input, select, textarea) {
+  font: inherit;
+  background: var(--white);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 7px 10px;
+  min-width: 0;
+  width: 100%;
+}
+.finance input:not([type="checkbox"]),
+.finance select {
+  height: 44px;
+}
+.finance textarea {
+  min-height: 65px;
+  resize: vertical;
+}
+.finance :is(input, select, textarea):focus {
+  outline: 0;
+  border-color: var(--ink);
+  box-shadow: 0 4px 0 var(--sun);
+}
+.finance input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.finance .quiet {
+  background: var(--white);
+  color: var(--ink);
+  padding: 4px 10px;
+  font-size: 0.85rem;
+  box-shadow: 2px 2px 0 #111;
+}
+.finance button:disabled {
+  opacity: 0.55;
+}
+.finance .check {
+  display: flex;
+  align-items: center;
+}
+.finance .two,
+.filter-main,
+.filter-grid,
+.card-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.filter-main {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.filter-grid,
+.card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+}
+.filters,
+.empty,
+.finance-card,
+.totals {
+  background: var(--white);
+  border: 2px solid var(--ink);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.filters details {
+  margin-top: 16px;
+}
+.filters summary {
+  font-weight: 750;
+  cursor: pointer;
+}
+.filter-grid {
+  margin-top: 12px;
+}
+.totals {
+  background: var(--blue);
+  color: white;
+}
+.totals h2,
+.finance-card h2,
+.empty h2 {
+  font-size: 1.2rem;
+}
+.money {
+  font-family: Tahoma, Arial, sans-serif;
+  font-weight: 700;
+  display: inline-block;
+}
+.totals .money,
+.finance-card .money {
+  font-size: 1.6rem;
+  margin: 6px 0 12px 16px;
+}
+.card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+.finance-card {
+  border-top-width: 8px;
+  overflow-wrap: anywhere;
+}
+.finance ul {
+  padding: 0;
+}
+.finance .category-list li {
+  box-shadow: none;
+  padding: 10px;
+  margin-bottom: 7px;
+}
+.category-tag {
+  border-inline-start: 5px solid;
+  padding-inline-start: 6px;
+}
+.finance dialog {
+  width: min(92vw, 510px);
+  max-height: 90svh;
+  padding: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 7px 7px 0 var(--sun);
+  overflow: auto;
+}
+.finance dialog::backdrop {
+  background: #12121ac2;
+}
+.dialog-head {
+  border-bottom: 2px solid;
+  padding-bottom: 8px;
+  margin-bottom: 18px;
+}
+.dialog-head h2 {
+  margin: 0;
+}
+.table-wrap {
+  overflow-x: auto;
+  background: white;
+  border: 2px solid;
+}
+.finance table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.finance caption {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.finance th,
+.finance td {
+  text-align: start;
+  padding: 10px;
+  border-bottom: 1px solid #d3cdbe;
+}
+.finance th {
+  background: #161616;
+  color: white;
+  white-space: nowrap;
+}
+.finance td small {
+  display: block;
+}
+.finance td {
+  overflow-wrap: anywhere;
+}
+.finance td .money,
+.category-tag {
+  white-space: nowrap;
+}
+.pager,
+.selection {
+  margin-block: 16px;
+}
+.finance dl {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 7px;
+}
+.finance dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.finance label {
+  max-width: 100%;
+}
+.finance [role="status"] {
+  border-inline-start: 4px solid #207551;
+  padding-inline: 10px;
+}
+.finance .category-list .quiet {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .ledger-layout {
+    display: block;
+  }
+  .ledger-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 8px;
+  }
+  .ledger-nav a {
+    padding: 4px 8px;
+  }
+  .ledger-content {
+    padding: 16px;
+  }
+  .finance .two,
+  .filter-main {
+    grid-template-columns: 1fr;
+  }
+  .finance .page-title h1 {
+    font-size: 1.65rem;
+  }
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .finance td,
+  .finance th {
+    padding: 7px;
+  }
+  .finance dialog {
+    padding: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .finance :is(input, select, textarea):focus {
+    outline: 2px solid Highlight;
+  }
+}

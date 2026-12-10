@@ -1,0 +1,52 @@
+import { Account, Ledger, CreationRequest } from "../models/finance.js";
+import mongoose from "mongoose";
+import { User } from "../models/user.js";
+import { Session } from "../models/session.js";
+import { ActionToken } from "../models/actionToken.js";
+import { Category } from "../models/category.js";
+
+export async function connectDatabase(uri: string) {
+  try {
+    await mongoose.connect(uri, {
+      autoIndex: false,
+      autoCreate: false,
+      bufferCommands: false,
+      serverSelectionTimeoutMS: 5000,
+    });
+    // Wait for unique and TTL indexes before accepting requests. Never drop existing indexes.
+    await Promise.all([
+      User.createIndexes(),
+      Account.createIndexes(),
+      Ledger.createIndexes(),
+      CreationRequest.createIndexes(),
+      Session.createIndexes(),
+      ActionToken.createIndexes(),
+      Category.createIndexes(),
+    ]);
+  } catch {
+    await mongoose.disconnect();
+    throw new Error(
+      "MongoDB startup failed. Check connectivity, database permissions and indexes.",
+    );
+  }
+}
+export async function requireTransactions() {
+  const hello = await mongoose.connection.db?.command({ hello: 1 });
+  if (!hello?.setName && hello?.msg !== "isdbgrid")
+    throw new Error(
+      "Authentication requires a MongoDB replica set or sharded cluster. See README or start the Docker Compose stack.",
+    );
+}
+export async function databaseReady() {
+  const { db, readyState } = mongoose.connection;
+  if (!db || readyState !== 1) return false;
+  try {
+    await db.command({ ping: 1 }, { timeoutMS: 1500 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function disconnectDatabase() {
+  return mongoose.disconnect();
+}

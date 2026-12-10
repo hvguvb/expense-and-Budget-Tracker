@@ -1,0 +1,50 @@
+import { model, Schema } from "mongoose";
+import { maxMinorUnits, supportedCurrencies } from "../utils/money.js";
+const schema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    email: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+    },
+    financeRevision: { type: Number, default: 0, select: false },
+    categoriesInitialized: { type: Boolean, default: false, select: false },
+    failedLogins: { type: Number, default: 0, select: false },
+    lockUntil: { type: Date, default: null, select: false },
+    passwordHash: { type: String, required: true, select: false },
+    emailVerifiedAt: { type: Date, default: null },
+    preferredCurrency: {
+      type: String,
+      enum: supportedCurrencies,
+      default: "SYP",
+      required: true,
+    },
+    monthlySalary: {
+      type: Schema.Types.BigInt,
+      default: 0n,
+      required: true,
+      validate: (v: bigint) => v >= 0n && v <= maxMinorUnits,
+    },
+  },
+  {
+    timestamps: true,
+    optimisticConcurrency: true,
+    strict: "throw",
+    toJSON: {
+      transform: (_doc, ret) => ({
+        id: ret._id,
+        name: ret.name,
+        email: ret.email,
+        preferredCurrency: ret.preferredCurrency,
+        monthlySalaryMinor: String(ret.monthlySalary),
+        emailVerified: Boolean(ret.emailVerifiedAt),
+      }),
+    },
+  },
+);
+schema.index({ email: 1 }, { unique: true });
+export const User = model("User", schema);
