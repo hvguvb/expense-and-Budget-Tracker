@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { dashboard } from "../services/planning/dashboard.js";
+import { reports } from "../services/planning/reports.js";
 import {
   setup,
   setupIncome,
@@ -13,9 +14,13 @@ import {
   onboarding,
   setupStep,
   demo,
+  reportPeriod,
 } from "../validators/planning.js";
 import { key } from "../validators/finance.js";
 export const planningRoutes = Router();
+planningRoutes.get("/reports", async (req, res) => {
+  res.json(await reports(res.locals.owner, reportPeriod.parse(req.query)));
+});
 planningRoutes.get(["/dashboard", "/budgets"], async (req, res) => {
   const result = await dashboard(res.locals.owner, period.parse(req.query));
   res.json(req.path === "/budgets" ? result.budget : result);

@@ -40,7 +40,10 @@ export function HistoryPage(
     [checked, select] = useState<string[]>([]),
     [edit, setEdit] = useState<Entry | "new" | null>(null),
     [detail, setDetail] = useState<Entry | null>(null),
-    [bulk, setBulk] = useState(false);
+    [bulk, setBulk] = useState<{
+      items: { id: string; version: number }[];
+      type: Kind;
+    } | null>(null);
   const keys = useRef(new Map<string, string>());
   useEffect(() => {
     const timer = setTimeout(() => setQuery(f.q), 300);
@@ -140,7 +143,9 @@ export function HistoryPage(
               bulkType === "transfer" ||
               rows.some((r) => r.type !== bulkType)
             }
-            onClick={() => setBulk(true)}
+            onClick={() => {
+              if (bulkType) setBulk({ items: bulkItems, type: bulkType });
+            }}
           >
             تغيير التصنيف
           </button>
@@ -304,7 +309,7 @@ export function HistoryPage(
         </Modal>
       )}
       {bulk && (
-        <Modal title="تغيير التصنيف" close={() => setBulk(false)} busy={busy}>
+        <Modal title="تغيير التصنيف" close={() => setBulk(null)} busy={busy}>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -314,12 +319,12 @@ export function HistoryPage(
                 (await run(() =>
                   finance("/transactions/bulk", "POST", {
                     action: "categorize",
-                    items: bulkItems,
+                    items: bulk.items,
                     categoryId: id,
                   }),
                 ))
               )
-                setBulk(false);
+                setBulk(null);
             }}
           >
             <label>
@@ -327,7 +332,7 @@ export function HistoryPage(
               <select name="categoryId" required>
                 <CategoryOptions
                   list={data.categories.filter(
-                    (c) => c.type === bulkType && !c.isArchived,
+                    (c) => c.type === bulk.type && !c.isArchived,
                   )}
                 />
               </select>

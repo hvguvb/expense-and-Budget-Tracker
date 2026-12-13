@@ -51,10 +51,15 @@ const accounts = new Schema(
     color: { type: String, required: true },
     isArchived: { type: Boolean, default: false },
     isDeleted: { type: Boolean, default: false },
+    isDefault: { type: Boolean, default: false },
   },
   options,
 );
 accounts.index({ userId: 1, isArchived: 1, name: 1 });
+accounts.index(
+  { userId: 1, currency: 1 },
+  { unique: true, partialFilterExpression: { isDefault: true } },
+);
 export const Account = model("Account", accounts);
 export type Kind = "income" | "expense" | "transfer";
 export interface LedgerFields {

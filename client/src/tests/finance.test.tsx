@@ -6,6 +6,8 @@ import {
 } from "../features/finance/HistoryFilters";
 import { Money, Tag } from "../features/finance/Common";
 import { transferCurrencies } from "../features/finance/transferOptions";
+import { EntryEditor } from "../features/finance/EntryEditor";
+import { AccountsPage } from "../features/finance/AccountsPage";
 import type { Account } from "../features/finance/data";
 it("offers transfers only for two active accounts with the same currency", () => {
   const account: Account = {
@@ -31,7 +33,10 @@ it("offers transfers only for two active accounts with the same currency", () =>
     "USD",
   ]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 it("displays exact server decimal text without floating point conversion", () => {
   render(<Money amount="999999999999999999.01" currency="USD" />);
   expect(screen.getByText(/999,999,999,999,999,999.01/)).toBeTruthy();
@@ -117,4 +122,91 @@ it("sorts an account's history in its own currency even when the user prefers SY
       currency: "USD",
     }),
   );
+});
+it("selects the matching default account and offers an automatic account for a new currency", () => {
+  HTMLDialogElement.prototype.showModal = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
+  const account: Account = {
+    id: "main",
+    name: "الحساب الرئيسي",
+    type: "cash",
+    currency: "SYP",
+    openingBalance: "0",
+    balance: "0",
+    color: "#314ef2",
+    isArchived: false,
+    isDefault: true,
+    version: 0,
+  };
+  const alternate = {
+    ...account,
+    id: "car",
+    name: "السيارة",
+    isDefault: false,
+  };
+  render(
+    <EntryEditor
+      data={{
+        accounts: { items: [account, alternate], totals: [], unassigned: [] },
+        categories: [],
+        currency: "SYP",
+      }}
+      busy={false}
+      run={async () => false}
+      close={() => {}}
+      kind="expense"
+    />,
+  );
+  const selected = screen.getByLabelText("الحساب") as HTMLSelectElement;
+  expect(selected.value).toBe("main");
+  expect(screen.queryByText(/بدون ربط بحساب/)).toBeNull();
+  fireEvent.change(selected, { target: { value: "car" } });
+  expect(selected.value).toBe("car");
+  fireEvent.change(screen.getByLabelText("العملة"), {
+    target: { value: "USD" },
+  });
+  expect((screen.getByLabelText("الحساب") as HTMLSelectElement).value).toBe("");
+  expect(screen.getByText("الحساب الرئيسي (سيُنشأ عند الحفظ)")).toBeTruthy();
+});
+it("protects the default account and allows another account to be made default", async () => {
+  const account: Account = {
+    id: "main",
+    name: "الرئيسي",
+    type: "cash",
+    currency: "SYP",
+    openingBalance: "0",
+    balance: "0",
+    color: "#314ef2",
+    isArchived: false,
+    isDefault: true,
+    version: 0,
+  };
+  const run = vi.fn(async () => true);
+  render(
+    <AccountsPage
+      data={{
+        accounts: {
+          items: [
+            account,
+            { ...account, id: "car", name: "السيارة", isDefault: false },
+          ],
+          totals: [],
+          unassigned: [],
+        },
+        categories: [],
+        currency: "SYP",
+      }}
+      busy={false}
+      run={run}
+    />,
+  );
+  expect(
+    (
+      screen.getAllByRole("button", {
+        name: "حذف الحساب",
+      })[0] as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "تعيين كحساب رئيسي" }));
+  expect(run).toHaveBeenCalledTimes(1);
 });

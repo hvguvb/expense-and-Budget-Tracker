@@ -6,6 +6,7 @@ import type { AuthConfig } from "../config/auth.js";
 import type { AuthMailer, MailPurpose } from "./authEmail.js";
 import { nonce, digest, minute, hashPassword } from "../utils/authCrypto.js";
 import { invalidLink } from "../utils/authError.js";
+import { ensureDefault } from "./finance/defaults.js";
 async function issue(
   userId: string,
   purpose: MailPurpose,
@@ -60,6 +61,7 @@ export async function register(
         onboarding: "pending",
       });
       await user.save({ session: txn });
+      await ensureDefault(user.id, "SYP", txn);
       return issue(user.id, "verify_email", txn);
     });
     await deliver(cfg, mailer, email, "verify_email", token);

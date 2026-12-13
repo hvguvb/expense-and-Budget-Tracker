@@ -20,6 +20,10 @@ export function AccountsPage(props: Actions) {
         <h1>الحسابات</h1>
         <button onClick={() => setEdit("new")}>+ إضافة حساب</button>
       </div>
+      <p>
+        تشمل الأرصدة الرصيد الافتتاحي والمعاملات حتى اليوم. تبقى معاملات
+        الحسابات المحذوفة في السجل، ولا تدخل أرصدتها في إجمالي الحسابات.
+      </p>
       {data.accounts.totals.length > 0 && (
         <section className="totals">
           <h2>إجمالي الرصيد حسب العملة</h2>
@@ -40,6 +44,7 @@ export function AccountsPage(props: Actions) {
           >
             <small>
               {accountTypes[a.type]}
+              {a.isDefault ? " · الحساب الرئيسي لهذه العملة" : ""}
               {a.isArchived ? " · مؤرشف" : ""}
             </small>
             <h2>{a.name}</h2>
@@ -49,9 +54,27 @@ export function AccountsPage(props: Actions) {
                 تعديل الحساب
               </button>
               <a href={"/transactions?accountId=" + a.id}>المعاملات</a>
+              {!a.isDefault && !a.isArchived && (
+                <button
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        finance("/accounts/" + a.id + "/default", "PUT", {
+                          version: a.version,
+                        }),
+                      "تم تغيير الحساب الرئيسي للمعاملات الجديدة. بقيت الأرصدة السابقة في حساباتها.",
+                    )
+                  }
+                >
+                  تعيين كحساب رئيسي
+                </button>
+              )}
               <button
                 className="quiet"
-                disabled={busy}
+                disabled={busy || a.isDefault}
+                title={a.isDefault ? "عيّن حساباً رئيسياً آخر أولاً" : undefined}
                 onClick={() => {
                   const message = a.hasTransactions
                     ? "حذف الحساب «" +
@@ -74,21 +97,13 @@ export function AccountsPage(props: Actions) {
           </article>
         ))}
       </div>
-      {data.accounts.unassigned.length > 0 && (
-        <section>
-          <h2>صافي المعاملات بلا حساب</h2>
-          {data.accounts.unassigned.map((t) => (
-            <Money
-              key={t.currency}
-              {...{ amount: t.balance, currency: t.currency }}
-            />
-          ))}
-        </section>
-      )}
       {transferCurrencies(data.accounts.items).length > 0 ? (
         <button onClick={() => setTransfer(true)}>تحويل بين حسابين</button>
       ) : (
-        <p>للتحويل بين حساباتك، أضف حسابين نشطين بالعملة نفسها.</p>
+        <p>
+          يتطلب التحويل حسابين نشطين بالعملة نفسها. أضف حساباً آخر بعملة حسابك
+          الرئيسي.
+        </p>
       )}
       {transfer && (
         <EntryEditor
@@ -182,7 +197,7 @@ export function AccountsPage(props: Actions) {
                 defaultValue={row?.color ?? "#314ef2"}
               />
             </label>
-            {row && (
+            {row && !row.isDefault && (
               <label className="check">
                 <input
                   type="checkbox"

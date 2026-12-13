@@ -28,8 +28,10 @@ export async function verifyFinance(page: Page, origin: string) {
     .click();
   const singleAccountDialog = page.getByRole("dialog");
   await expect(
-    singleAccountDialog.getByRole("combobox", { name: "الحساب", exact: true }),
-  ).not.toHaveValue("");
+    singleAccountDialog
+      .getByRole("combobox", { name: "الحساب", exact: true })
+      .locator("option:checked"),
+  ).toContainText("الحساب الرئيسي (سيُنشأ عند الحفظ)");
   await expect(
     singleAccountDialog.locator('option[value="transfer"]'),
   ).toBeDisabled();
@@ -51,13 +53,13 @@ export async function verifyFinance(page: Page, origin: string) {
   await expect(transferDialog.getByLabel("إلى حساب")).toBeDisabled();
   await transferDialog
     .getByLabel("من حساب")
-    .selectOption({ label: "نقد الاختبار" });
+    .selectOption({ label: "نقد الاختبار · USD" });
   await expect(
     transferDialog.getByLabel("إلى حساب").locator("option"),
   ).toHaveCount(2);
   await transferDialog
     .getByLabel("إلى حساب")
-    .selectOption({ label: "بنك الاختبار" });
+    .selectOption({ label: "بنك الاختبار · USD" });
   await page.keyboard.press("Escape");
   await expect(transferDialog).toHaveCount(0);
   await page.getByRole("link", { name: "التصنيفات", exact: true }).click();
@@ -86,7 +88,7 @@ export async function verifyFinance(page: Page, origin: string) {
     .selectOption({ label: "◆ مكتبة الاختبار" });
   await expense
     .getByRole("combobox", { name: "الحساب", exact: true })
-    .selectOption({ label: "نقد الاختبار" });
+    .selectOption({ label: "نقد الاختبار · USD" });
   await expense.getByLabel("ملاحظة (اختياري)").fill("كتاب اختبار");
   await expense.getByRole("button", { name: "حفظ المعاملة" }).click();
   await expect(page.getByText("كتاب اختبار")).toBeVisible();
@@ -101,14 +103,18 @@ export async function verifyFinance(page: Page, origin: string) {
   ).toContainText("عمل حر");
   await income
     .getByRole("combobox", { name: "الحساب", exact: true })
-    .selectOption({ label: "بنك الاختبار" });
+    .selectOption({ label: "بنك الاختبار · USD" });
   await income.getByRole("button", { name: "حفظ المعاملة" }).click();
   await expect(income).toHaveCount(0);
   await expect(page.locator("tbody")).toContainText("42.20");
   await page.getByRole("link", { name: "التحويلات", exact: true }).click();
   const transfer = await add("+ إضافة تحويل", "10");
-  await transfer.getByLabel("من حساب").selectOption({ label: "بنك الاختبار" });
-  await transfer.getByLabel("إلى حساب").selectOption({ label: "نقد الاختبار" });
+  await transfer
+    .getByLabel("من حساب")
+    .selectOption({ label: "بنك الاختبار · USD" });
+  await transfer
+    .getByLabel("إلى حساب")
+    .selectOption({ label: "نقد الاختبار · USD" });
   await transfer.getByRole("button", { name: "حفظ المعاملة" }).click();
   await expect(transfer).toHaveCount(0);
   await expect(page.locator("tbody tr")).toHaveCount(1);

@@ -6,6 +6,7 @@ import { connectDatabase, disconnectDatabase } from "../src/config/database.js";
 import { authConfig } from "../src/config/auth.js";
 import { ActionToken } from "../src/models/actionToken.js";
 import { Session } from "../src/models/session.js";
+import { Account } from "../src/models/finance.js";
 import { User } from "../src/models/user.js";
 import { nonce, sign, digest } from "../src/utils/authCrypto.js";
 import { browserCookies } from "../src/middleware/authBrowser.js";
@@ -61,6 +62,10 @@ function link(email: string, purpose: MailPurpose) {
 }
 async function account(b: Browser, email: string) {
   await b.post("/register", { name: "عمر", email, password: pass }).expect(202);
+  const owner = await User.findOne({ email });
+  expect(await Account.find({ userId: owner!._id }).lean()).toMatchObject([
+    { currency: owner!.preferredCurrency, isDefault: true, isArchived: false },
+  ]);
   const body = link(email, "verify_email");
   await b.post("/verify-email", body).expect(204);
 }

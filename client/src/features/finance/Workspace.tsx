@@ -12,12 +12,15 @@ import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
 import { HistoryPage } from "./HistoryPage";
 import "./workspace.css";
+import { ReportsPage } from "../reports/ReportsPage";
 import { PlanningPage } from "../planning/PlanningPage";
 import { Onboarding } from "../planning/Onboarding";
 import "../planning/planning.css";
+import { timezone } from "../planning/data";
 const pages = {
   "/dashboard": "لوحة التحكم",
   "/budgets": "الميزانيات",
+  "/charts": "الرسوم البيانية",
   "/transactions": "المعاملات",
   "/income": "الدخل",
   "/accounts": "الحسابات",
@@ -25,7 +28,7 @@ const pages = {
   "/categories": "التصنيفات",
 };
 export const isFinance = (p: string) =>
-  p === "/onboarding" || Object.hasOwn(pages, p);
+  p === "/onboarding" || p === "/reports" || Object.hasOwn(pages, p);
 export function Workspace({ path }: { path: string }) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
@@ -33,12 +36,25 @@ export function Workspace({ path }: { path: string }) {
     [busy, setBusy] = useState(false),
     [revision, bump] = useState(0);
   const lock = useRef(false);
+  const pendingRefresh = useRef(false);
+  const requestNumber = useRef(0);
   const reload = useCallback(async () => {
-    const [accounts, categories, me] = await Promise.all([
-      finance<Accounts>("/accounts"),
-      finance<Category[]>("/categories"),
-      api("/me", "GET", undefined, true),
-    ]);
+    const request = ++requestNumber.current;
+    let responses;
+    try {
+      responses = await Promise.all([
+        finance<Accounts>(
+          "/accounts?" + new URLSearchParams({ timezone: timezone() }),
+        ),
+        finance<Category[]>("/categories"),
+        api("/me", "GET", undefined, true),
+      ]);
+    } catch (error) {
+      if (request !== requestNumber.current) return;
+      throw error;
+    }
+    if (request !== requestNumber.current) return;
+    const [accounts, categories, me] = responses;
     if (path === "/dashboard" && me.onboarding === "pending") {
       location.replace("/onboarding");
       return;
@@ -63,7 +79,40 @@ export function Workspace({ path }: { path: string }) {
   }, [reload]);
   useEffect(() => {
     void start();
+    return () => {
+      requestNumber.current++;
+    };
   }, [start]);
+  useEffect(() => {
+    if (!data?.userId) return;
+    const key = "tracker-change-" + data.userId;
+    const refresh = () => {
+      if (lock.current) {
+        pendingRefresh.current = true;
+        return;
+      }
+      void reload().catch((e) => setError(friendlyError(e)));
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) refresh();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [data?.userId, reload]);
   const run: Run = async (op, message) => {
     if (lock.current) return false;
     lock.current = true;
@@ -72,6 +121,16 @@ export function Workspace({ path }: { path: string }) {
     setNotice("");
     try {
       await op();
+      if (data?.userId) {
+        try {
+          localStorage.setItem(
+            "tracker-change-" + data.userId,
+            crypto.randomUUID(),
+          );
+        } catch {
+          // Other tabs also refresh when they regain focus.
+        }
+      }
       setNotice(message ?? "تم الحفظ.");
       try {
         await reload();
@@ -85,6 +144,10 @@ export function Workspace({ path }: { path: string }) {
     } finally {
       lock.current = false;
       setBusy(false);
+      if (pendingRefresh.current) {
+        pendingRefresh.current = false;
+        void reload().catch((e) => setError(friendlyError(e)));
+      }
     }
   };
   const props = data ? { data, busy, run } : null;
@@ -114,7 +177,7 @@ export function Workspace({ path }: { path: string }) {
               ))}
             </nav>
           )}
-          <main className="ledger-content">
+          <main className="ledger-content" key={data?.userId ?? "pending"}>
             {error && (
               <p role="alert">
                 {error}{" "}
@@ -134,6 +197,8 @@ export function Workspace({ path }: { path: string }) {
                   revision={revision}
                   budgets={path === "/budgets"}
                 />
+              ) : path === "/reports" || path === "/charts" ? (
+                <ReportsPage data={props.data} revision={revision} />
               ) : path === "/accounts" ? (
                 <AccountsPage {...props} />
               ) : path === "/categories" ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, friendlyError } from "../services/auth";
 interface Session {
   id: string;
@@ -11,27 +11,51 @@ export function Sessions() {
   const [rows, setRows] = useState<Session[]>([]),
     [busy, setBusy] = useState(true),
     [error, setError] = useState("");
+  const generation = useRef(0);
+  const revoking = useRef(false);
   useEffect(() => {
     let live = true;
-    api("/sessions", "GET", undefined, true)
-      .then((data) => {
-        if (live) setRows(data);
-      })
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 401)
-          location.replace("/login");
-        else setError(friendlyError(e));
-      })
-      .finally(() => {
-        if (live) setBusy(false);
-      });
+    const refresh = () => {
+      if (revoking.current || document.visibilityState === "hidden") return;
+      const request = ++generation.current;
+      void api("/sessions", "GET", undefined, true)
+        .then((data) => {
+          if (live && request === generation.current) {
+            setRows(data);
+            setError("");
+          }
+        })
+        .catch((e) => {
+          if (!live || request !== generation.current) return;
+          if (e instanceof ApiError && e.status === 401)
+            location.replace("/login");
+          else setError(friendlyError(e));
+        })
+        .finally(() => {
+          if (live && request === generation.current) setBusy(false);
+        });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       live = false;
+      generation.current++;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
   async function revoke(path: string, exit: boolean) {
-    if (busy || !window.confirm("هل تريد إنهاء الجلسات المحددة؟")) return;
+    if (
+      busy ||
+      revoking.current ||
+      !window.confirm("هل تريد إنهاء الجلسات المحددة؟")
+    )
+      return;
+    revoking.current = true;
+    generation.current++;
     setBusy(true);
     setError("");
     try {
@@ -49,6 +73,7 @@ export function Sessions() {
     } catch (e) {
       setError(friendlyError(e));
     } finally {
+      revoking.current = false;
       setBusy(false);
     }
   }

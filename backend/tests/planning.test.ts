@@ -10,6 +10,7 @@ import { summarize } from "../src/services/planning/totals.js";
 import mongoose from "mongoose";
 import { User } from "../src/models/user.js";
 import { Budget } from "../src/models/budget.js";
+import { Category } from "../src/models/category.js";
 
 let db: MongoMemoryReplSet;
 beforeAll(async () => {
@@ -353,14 +354,16 @@ it("rolls back invalid onboarding, retries once and stores the salary as exactly
       .set("Idempotency-Key", key)
       .send({ ...data, items: [{ categoryId: a.expense, percent }] });
   await send(90).expect(400);
-  expect((await a.req("get", "/accounts")).body.items).toHaveLength(0);
+  expect((await a.req("get", "/accounts")).body.items).toMatchObject([
+    { currency: "SYP", isDefault: true, balance: "0" },
+  ]);
   expect((await a.req("get", "/income")).body.totalItems).toBe(0);
   await Promise.all([send(100).expect(204), send(100).expect(204)]);
   await send(50).expect(409);
   expect((await a.req("get", "/income")).body.totalItems).toBe(1);
   expect((await User.findById(a.user.id))?.monthlySalary).toBe(12580n);
-  expect((await a.req("get", "/accounts")).body.items[0].balance).toBe(
-    "130.80",
+  expect((await a.req("get", "/accounts")).body.items).toContainEqual(
+    expect.objectContaining({ currency, isDefault: true, balance: "130.80" }),
   );
   const { body } = await read(a, todayIn("UTC").slice(0, 7));
   expect(body.budget.total).toBe("125.80");
@@ -438,9 +441,10 @@ it("reconciles dashboard, account and budget totals after edits, deletes and tra
     savingsRate: "87.5",
     budget: { remaining: "3500.00" },
   });
-  expect((await a.req("get", "/accounts")).body.totals).toEqual([
-    { currency, balance: "3600.00" },
-  ]);
+  expect((await a.req("get", "/accounts")).body.totals).toContainEqual({
+    currency,
+    balance: "3600.00",
+  });
   await a
     .req("put", "/expenses/" + purchase.id)
     .send({
@@ -509,4 +513,230 @@ it("reconciles dashboard, account and budget totals after edits, deletes and tra
       categoryId: a.expense,
     })
     .expect(404);
+});
+it("reports inclusive periods, exact totals, weekly categories and owner isolation", async () => {
+  const a = await actor(),
+    b = await actor();
+  await income(a, "100", "salary", "2024-02-01");
+  await expense(a, "10.01", "2024-02-01");
+  await expense(a, "2.02", "2024-02-03");
+  await expense(a, "3", "2024-01-30");
+  await expense(a, "100", "2024-02-04");
+  await expense(b, "999", "2024-02-01");
+  await a
+    .req("post", "/expenses")
+    .send({
+      date: "2024-02-01",
+      amount: "100",
+      currency: "EUR",
+      categoryId: a.expense,
+    })
+    .expect(201);
+  const { body } = await a
+    .req("get", "/reports")
+    .query({ from: "2024-02-01", to: "2024-02-03", currency })
+    .expect(200);
+  expect(body).toMatchObject({
+    income: "100.00",
+    expenses: "12.03",
+    net: "87.97",
+    savingsRate: "88",
+    averageDailySpending: "4.01",
+    previous: { from: "2024-01-29", to: "2024-01-31", expenses: "3.00" },
+    highestExpense: { amount: "10.01", categoryId: a.expense },
+    changes: { expenses: "301", net: "3032.3" },
+  });
+  expect(body.weeklySpending).toEqual([
+    {
+      from: "2024-02-01",
+      to: "2024-02-02",
+      amount: "10.01",
+      categories: [{ categoryId: a.expense, amount: "10.01" }],
+    },
+    {
+      from: "2024-02-03",
+      to: "2024-02-03",
+      amount: "2.02",
+      categories: [{ categoryId: a.expense, amount: "2.02" }],
+    },
+  ]);
+  expect(body.cumulativeSpending).toEqual([
+    { date: "2024-02-01", amount: "10.01" },
+    { date: "2024-02-02", amount: "10.01" },
+    { date: "2024-02-03", amount: "12.03" },
+  ]);
+  expect(body.categorySpending[0]).toMatchObject({
+    categoryId: a.expense,
+    amount: "12.03",
+  });
+  const empty = (
+    await a
+      .req("get", "/reports")
+      .query({ from: "2025-01-01", to: "2025-01-01", currency })
+      .expect(200)
+  ).body;
+  expect(empty).toMatchObject({
+    income: "0.00",
+    expenses: "0.00",
+    savingsRate: null,
+    highestExpense: null,
+    categorySpending: [],
+  });
+  await a
+    .req("get", "/reports")
+    .query({ from: "2024-02-30", to: "2024-03-01", currency })
+    .expect(400);
+  await a
+    .req("get", "/reports")
+    .query({ from: "2024-03-01", to: "2024-02-01", currency })
+    .expect(400);
+  await a
+    .req("get", "/reports")
+    .query({ from: "2000-01-01", to: "2024-01-01", currency })
+    .expect(400);
+});
+it("reports full-month budgets including carry-forward and archived labels", async () => {
+  const a = await actor();
+  await a
+    .req("put", "/budgets")
+    .send({ ...fixed(a, "50", true), month: "2024-01" })
+    .expect(204);
+  await expense(a, "10", "2024-01-15");
+  await expense(a, "15", "2024-02-15");
+  await Category.updateOne({ _id: a.expense }, { $set: { isArchived: true } });
+  const body = (
+    await a
+      .req("get", "/reports")
+      .query({ from: "2024-02-01", to: "2024-02-29", currency })
+      .expect(200)
+  ).body;
+  expect(body.budgetVsActual).toEqual([
+    { month: "2024-02", budget: "40.00", actual: "15.00" },
+  ]);
+  expect(body.categorySpending[0]).toMatchObject({
+    categoryId: a.expense,
+    amount: "15.00",
+  });
+  expect(body.categorySpending[0].name).toBeTruthy();
+  const partial = (
+    await a
+      .req("get", "/reports")
+      .query({ from: "2024-02-02", to: "2024-02-29", currency })
+      .expect(200)
+  ).body;
+  expect(partial.budgetVsActual).toEqual([]);
+});
+it("matches ledger and dashboard totals across month boundaries, categories, budgets and drilldowns", async () => {
+  const a = await actor(),
+    b = await actor();
+  const second = await Category.findOne({
+    userId: a.user._id,
+    type: "expense",
+    _id: { $ne: a.expense },
+  }).orFail();
+  const otherCategory = String(second._id);
+  const bank = await acct(a, "USD", "1000"),
+    cash = await acct(a, "USD", "0");
+  await a
+    .req("put", "/budgets")
+    .send({ ...fixed(a, "50", true), month: "2024-01" })
+    .expect(204);
+  await a
+    .req("put", "/budgets")
+    .send({ ...fixed(a, "70"), month: "2024-02" })
+    .expect(204);
+  await income(a, "100", "salary", "2024-01-01");
+  await income(a, "50", "freelance", "2024-02-29");
+  await expense(a, "10", "2024-01-31");
+  await expense(a, "20", "2024-02-01");
+  await expense(a, "5.02", "2024-02-29");
+  await a
+    .req("post", "/expenses")
+    .send({
+      date: "2024-02-10",
+      amount: "3",
+      currency,
+      categoryId: otherCategory,
+    })
+    .expect(201);
+  await expense(a, "500", "2024-03-01");
+  await expense(b, "777", "2024-02-01");
+  await a
+    .req("post", "/expenses")
+    .send({
+      date: "2024-02-01",
+      amount: "888",
+      currency: "EUR",
+      categoryId: a.expense,
+    })
+    .expect(201);
+  await a
+    .req("post", "/transfers")
+    .send({
+      date: "2024-02-01",
+      amount: "900",
+      currency,
+      fromAccountId: bank,
+      toAccountId: cash,
+    })
+    .expect(201);
+  const from = "2024-01-01",
+    to = "2024-02-29";
+  const report = (
+    await a.req("get", "/reports").query({ from, to, currency }).expect(200)
+  ).body;
+  expect(report).toMatchObject({
+    income: "150.00",
+    expenses: "38.02",
+    net: "111.98",
+    highestExpense: { date: "2024-02-01", amount: "20.00" },
+  });
+  expect(report.monthly).toEqual([
+    { month: "2024-01", income: "100.00", expenses: "10.00" },
+    { month: "2024-02", income: "50.00", expenses: "28.02" },
+  ]);
+  expect(report.categorySpending).toEqual([
+    expect.objectContaining({ categoryId: a.expense, amount: "35.02" }),
+    expect.objectContaining({ categoryId: otherCategory, amount: "3.00" }),
+  ]);
+  expect(report.dailySpending).toHaveLength(60);
+  expect(
+    report.dailySpending.filter((x: { amount: string }) => x.amount !== "0.00"),
+  ).toEqual([
+    { date: "2024-01-31", amount: "10.00" },
+    { date: "2024-02-01", amount: "20.00" },
+    { date: "2024-02-10", amount: "3.00" },
+    { date: "2024-02-29", amount: "5.02" },
+  ]);
+  expect(report.cumulativeSpending.at(-1)).toEqual({
+    date: "2024-02-29",
+    amount: "38.02",
+  });
+  expect(report.budgetVsActual).toEqual([
+    { month: "2024-01", budget: "50.00", actual: "10.00" },
+    { month: "2024-02", budget: "110.00", actual: "28.02" },
+  ]);
+  for (const [month, expectedIncome, expectedExpenses, budget] of [
+    ["2024-01", "100.00", "10.00", "50.00"],
+    ["2024-02", "50.00", "28.02", "110.00"],
+  ]) {
+    const dashboard = (await read(a, month)).body;
+    expect(dashboard).toMatchObject({
+      income: expectedIncome,
+      expenses: expectedExpenses,
+      budget: { total: budget },
+    });
+  }
+  const filtered = (
+    await a
+      .req("get", "/transactions")
+      .query({ from, to, currency, type: "expense", categoryId: a.expense })
+      .expect(200)
+  ).body;
+  expect(filtered.totalItems).toBe(3);
+  expect(filtered.items.map((x: { date: string }) => x.date).sort()).toEqual([
+    "2024-01-31",
+    "2024-02-01",
+    "2024-02-29",
+  ]);
 });

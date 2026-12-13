@@ -2,7 +2,7 @@ import { z } from "zod";
 import { account, id, money, currency } from "./finance.js";
 import { sources } from "../models/finance.js";
 const month = z.string().regex(/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/);
-const timezone = z
+export const timezone = z
   .string()
   .max(80)
   .refine((v) => {
@@ -15,6 +15,16 @@ const timezone = z
   })
   .default("UTC");
 export const period = z.strictObject({ month, currency, timezone });
+const reportDate = z.iso
+  .date()
+  .refine((value) => value >= "1010-01-01" && value <= "9998-12-31");
+export const reportPeriod = z
+  .strictObject({ from: reportDate, to: reportDate, currency })
+  .refine(
+    (value) =>
+      value.from <= value.to &&
+      Date.parse(value.to) - Date.parse(value.from) <= 3659 * 86400000,
+  );
 const threshold = z.number().int().min(1).max(100).default(80);
 const share = z.strictObject({
   categoryId: id,

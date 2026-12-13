@@ -20,6 +20,7 @@ export const sources = {
 export type Kind = keyof typeof types;
 export interface Account {
   hasTransactions?: boolean;
+  isDefault?: boolean;
   id: string;
   name: string;
   currency: string;

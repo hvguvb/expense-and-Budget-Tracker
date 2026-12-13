@@ -3,7 +3,8 @@ import type { z } from "zod";
 import { Account, Ledger } from "../../models/finance.js";
 import * as v from "../../validators/finance.js";
 import { formatMinorUnits, type Currency } from "../../utils/money.js";
-import { minor, missing, oid, revision, write } from "./common.js";
+import { invalid, minor, missing, oid, revision, write } from "./common.js";
+import { todayIn } from "../planning/period.js";
 export function opening(value: string, currency: Currency) {
   return value.startsWith("-")
     ? -minor(value.slice(1), currency)
@@ -33,6 +34,8 @@ export function editAccount(
     }).session(tx);
     if (!row) throw missing();
     revision(row.__v, data.version);
+    if (row.isDefault && data.isArchived)
+      throw invalid("اختر حساباً رئيسياً آخر لهذه العملة قبل الأرشفة.");
     row.set({
       name: data.name,
       type: data.type,
@@ -52,6 +55,8 @@ export function removeAccount(userId: string, id: string, version: number) {
     }).session(tx);
     if (!row) throw missing();
     revision(row.__v, version);
+    if (row.isDefault)
+      throw invalid("اختر حساباً رئيسياً آخر لهذه العملة قبل الحذف.");
     const used = await Ledger.exists({
       userId,
       $or: [{ accountId: id }, { fromAccountId: id }, { toAccountId: id }],
@@ -66,7 +71,8 @@ export function removeAccount(userId: string, id: string, version: number) {
     return { deleted: true };
   });
 }
-export function balances(userId: string) {
+export function balances(userId: string, timezone = "UTC") {
+  const today = todayIn(timezone);
   return mongoose.connection.transaction(
     async (session) => {
       const accounts = await Account.find({ userId, isDeleted: { $ne: true } })
@@ -79,11 +85,13 @@ export function balances(userId: string) {
       const changes = await Ledger.aggregate<{
         _id: { account: string | null; currency: Currency };
         value: string;
+        postedCount: number;
       }>([
         { $match: { userId: oid(userId) } },
         {
           $project: {
             currency: 1,
+            date: 1,
             legs: {
               $cond: [
                 { $eq: ["$type", "transfer"] },
@@ -110,10 +118,15 @@ export function balances(userId: string) {
               account: { $toString: "$legs.account" },
               currency: "$currency",
             },
-            sum: { $sum: "$legs.value" },
+            sum: {
+              $sum: { $cond: [{ $lte: ["$date", today] }, "$legs.value", 0] },
+            },
+            postedCount: {
+              $sum: { $cond: [{ $lte: ["$date", today] }, 1, 0] },
+            },
           },
         },
-        { $project: { value: { $toString: "$sum" } } },
+        { $project: { value: { $toString: "$sum" }, postedCount: 1 } },
       ]).session(session);
       const deltas = new Map(
         changes.map((r) => [
@@ -135,6 +148,7 @@ export function balances(userId: string) {
           currency,
           type: a.type,
           isArchived: a.isArchived,
+          isDefault: Boolean(a.isDefault),
           hasTransactions: deltas.has(id + ":" + currency),
           version: a.__v,
           openingBalance: formatMinorUnits(a.openingBalance, currency),
@@ -142,7 +156,7 @@ export function balances(userId: string) {
         };
       });
       const unassigned = changes
-        .filter((r) => !r._id.account)
+        .filter((r) => !r._id.account && r.postedCount > 0)
         .map((r) => {
           const currency = r._id.currency;
           totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(r.value));
@@ -162,4 +176,24 @@ export function balances(userId: string) {
     },
     { readConcern: { level: "snapshot" } },
   );
+}
+export function setDefaultAccount(userId: string, id: string, version: number) {
+  return write(userId, async (session) => {
+    const account = await Account.findOne({
+      _id: id,
+      userId,
+      isDeleted: { $ne: true },
+    }).session(session);
+    if (!account) throw missing();
+    revision(account.__v, version);
+    if (account.isArchived) throw invalid("لا يمكن اختيار حساب مؤرشف.");
+    if (account.isDefault) return;
+    await Account.updateMany(
+      { userId, currency: account.currency, isDefault: true },
+      { $set: { isDefault: false }, $inc: { __v: 1 } },
+      { session },
+    );
+    account.isDefault = true;
+    await account.save({ session });
+  });
 }

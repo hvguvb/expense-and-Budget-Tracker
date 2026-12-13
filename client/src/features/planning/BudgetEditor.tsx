@@ -21,7 +21,8 @@ export function BudgetEditor({
   const { currency, month, budget } = report;
   const [mode, setMode] = useState<Mode>(budget.mode);
   const [carry, setCarry] = useState(budget.carryForward);
-  const categories = expenseCategories(data.categories);
+  const [categories] = useState(() => expenseCategories(data.categories));
+  const [revision] = useState(budget.revision);
   const [draft, setDraft] = useState(() => initialDraft(categories, budget));
   const [error, setError] = useState("");
   return (
@@ -42,7 +43,7 @@ export function BudgetEditor({
             mode,
             carryForward: carry,
             items,
-            revision: budget.revision,
+            revision,
           };
           if (
             await run(() => finance("/budgets", "PUT", body), "حُفظت الميزانية.")

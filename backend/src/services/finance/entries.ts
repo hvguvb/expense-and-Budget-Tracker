@@ -16,6 +16,7 @@ import type { z } from "zod";
 import { formatMinorUnits } from "../../utils/money.js";
 import { AuthError } from "../../utils/authError.js";
 import { invalid, minor, missing, revision, write } from "./common.js";
+import { ensureDefault } from "./defaults.js";
 type Row = HydratedDocument<LedgerFields>;
 export function display(row: LedgerFields & { _id: unknown; __v: number }) {
   return {
@@ -75,6 +76,10 @@ async function fields(
   original?: Row,
 ) {
   const amount = minor(data.amount, data.currency);
+  if (data.type !== "transfer" && !data.accountId) {
+    const account = await ensureDefault(userId, data.currency, tx);
+    data = { ...data, accountId: String(account._id) };
+  }
   if (amount <= 0n) throw invalid("أدخل مبلغاً أكبر من صفر.");
   if (data.type === "transfer" && data.fromAccountId === data.toAccountId)
     throw invalid("اختر حسابين مختلفين للتحويل.");

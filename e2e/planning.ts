@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { verifyCurrencyDashboard } from "./currencyDashboard";
+import { verifySynchronization } from "./synchronization";
+import { verifyDefaultAccounts } from "./defaultAccounts";
 
 export async function verifyPlanning(
   page: Page,
@@ -44,7 +46,7 @@ export async function verifyPlanning(
   await dialog.getByLabel("المبلغ", { exact: true }).fill("200");
   await dialog
     .locator('select[name="accountId"]')
-    .selectOption({ label: "المحفظة" });
+    .selectOption({ label: "المحفظة · USD" });
   await dialog
     .locator('select[name="categoryId"]')
     .selectOption({ label: "🍽 طعام" });
@@ -146,4 +148,6 @@ export async function verifyPlanning(
     "4,123.45",
   );
   await verifyCurrencyDashboard(page);
+  await verifySynchronization(page, origin);
+  await verifyDefaultAccounts(page, origin);
 }

@@ -13,7 +13,9 @@ import {
   createAccount,
   editAccount,
   removeAccount,
+  setDefaultAccount,
 } from "../services/finance/accounts.js";
+import { migrateDefaults } from "../services/finance/defaults.js";
 import {
   categories,
   initCategories,
@@ -32,6 +34,7 @@ import {
 import { history } from "../services/finance/history.js";
 import * as v from "../validators/finance.js";
 import { planningRoutes } from "./planning.js";
+import { timezone } from "../validators/planning.js";
 export function financeRoutes(cfg: AuthConfig) {
   const router = express.Router(),
     cookies = browserCookies(cfg);
@@ -59,16 +62,31 @@ export function financeRoutes(cfg: AuthConfig) {
   router.use(planningRoutes);
   router.post("/finance/init", async (_req, res) => {
     await initCategories(res.locals.owner);
+    await migrateDefaults(res.locals.owner);
     res.sendStatus(204);
   });
-  router.get("/accounts", async (_req, res) =>
-    res.json(await balances(res.locals.owner)),
+  router.get("/accounts", async (req, res) =>
+    res.json(
+      await balances(
+        res.locals.owner,
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
   );
   router.post("/accounts", async (req, res) =>
     res
       .status(201)
       .json(await createAccount(res.locals.owner, v.account.parse(req.body))),
   );
+  router.put("/accounts/:id/default", async (req, res) => {
+    const body = z.strictObject({ version: v.version }).parse(req.body);
+    await setDefaultAccount(
+      res.locals.owner,
+      v.id.parse(req.params.id),
+      body.version,
+    );
+    res.sendStatus(204);
+  });
   router.put("/accounts/:id", async (req, res) => {
     await editAccount(
       res.locals.owner,

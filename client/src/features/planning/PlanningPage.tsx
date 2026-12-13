@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { friendlyError } from "../../services/auth";
 import { Money } from "../finance/Common";
 import { EntryEditor } from "../finance/EntryEditor";
-import { currencies, finance, type Actions } from "../finance/data";
+import { currencies, day, finance, type Actions } from "../finance/data";
 import { BudgetEditor } from "./BudgetEditor";
 import { BudgetList, Warnings } from "./BudgetList";
 import { Overview } from "./Overview";
@@ -43,6 +43,7 @@ export function PlanningPage(props: Props) {
     [error, setError] = useState(""),
     [retry, refresh] = useState(0);
   const [modal, open] = useState<"budget" | "entry" | null>(null);
+  const [futureNotice, setFutureNotice] = useState(false);
   const query = new URLSearchParams({
     month,
     currency,
@@ -62,7 +63,6 @@ export function PlanningPage(props: Props) {
   }, [month, currency, data.userId]);
   useEffect(() => {
     let live = true;
-    show(null);
     setError("");
     finance<Summary>("/dashboard?" + query)
       .then((result) => {
@@ -87,6 +87,16 @@ export function PlanningPage(props: Props) {
       "",
       location.pathname + "?" + new URLSearchParams(value),
     );
+  }
+  function saved(entry: { currency: string; date: string }) {
+    setFutureNotice(entry.date > day());
+    choose({
+      currency: entry.currency,
+      month:
+        entry.date.slice(0, 7) > currentMonth()
+          ? currentMonth()
+          : entry.date.slice(0, 7),
+    });
   }
   const r =
     report?.currency === currency && report.month === month ? report : null;
@@ -136,6 +146,11 @@ export function PlanningPage(props: Props) {
           </select>
         </div>
       </div>
+      {futureNotice && (
+        <p role="status">
+          حُفظت المعاملة بتاريخ مستقبلي، وستظهر في الملخص عند حلول تاريخها.
+        </p>
+      )}
       {error ? (
         <p role="alert">
           {error}{" "}
@@ -273,12 +288,7 @@ export function PlanningPage(props: Props) {
                 data={{ ...data, currency }}
                 scope=""
                 period={{ currency, from: month + "-01", to: r.end }}
-                onSaved={(entry) =>
-                  choose({
-                    currency: entry.currency,
-                    month: entry.date.slice(0, 7),
-                  })
-                }
+                onSaved={saved}
               />
             </section>
           )}
@@ -294,12 +304,7 @@ export function PlanningPage(props: Props) {
               data={{ ...data, currency }}
               kind="expense"
               defaultDate={r.end}
-              onSaved={(entry) =>
-                choose({
-                  currency: entry.currency,
-                  month: entry.date.slice(0, 7),
-                })
-              }
+              onSaved={saved}
               close={() => open(null)}
             />
           )}

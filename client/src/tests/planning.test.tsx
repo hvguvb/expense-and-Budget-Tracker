@@ -70,7 +70,7 @@ it("skips optional onboarding steps and sends no sample transactions", async () 
   fireEvent.click(screen.getByText("متابعة"));
   fireEvent.click(screen.getByText("تخطّي الخطوة"));
   fireEvent.click(screen.getByText("تخطّي الخطوة"));
-  fireEvent.click(screen.getByText("إنهاء بلا حساب"));
+  fireEvent.click(screen.getByText("استخدام الحساب الرئيسي"));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(
       "/onboarding",

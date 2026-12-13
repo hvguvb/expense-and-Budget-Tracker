@@ -9,6 +9,7 @@ import { storePlan } from "./plans.js";
 import { todayIn } from "./period.js";
 import type { Setup } from "../../validators/planning.js";
 import type { Currency } from "../../utils/money.js";
+import { ensureDefault } from "../finance/defaults.js";
 
 const labels = {
   salary: "راتب",
@@ -55,18 +56,45 @@ export function setup(userId: string, input: Setup, key: string) {
     }
     const { currency, account, income, items, timezone } = input;
     const date = todayIn(timezone);
-    let accountId = null;
+    const existing =
+      account &&
+      (await Account.exists({ userId, currency, isDefault: true }).session(
+        session,
+      ));
+    let chosen = await ensureDefault(userId, currency, session);
     if (account) {
-      const created = new Account({
-        ...account,
+      const used = await Ledger.exists({
         userId,
-        currency,
-        color: "#314ef2",
-        openingBalance: opening(account.openingBalance, currency),
-      });
-      await created.save({ session });
-      accountId = created._id;
+        $or: [
+          { accountId: chosen._id },
+          { fromAccountId: chosen._id },
+          { toAccountId: chosen._id },
+        ],
+      }).session(session);
+      if (
+        (!existing || user.onboarding === "pending") &&
+        !used &&
+        chosen.openingBalance === 0n
+      ) {
+        chosen.name = account.name;
+        chosen.type = account.type;
+        chosen.openingBalance = opening(account.openingBalance, currency);
+        await chosen.save({ session });
+      } else {
+        chosen.isDefault = false;
+        await chosen.save({ session });
+        chosen = new Account({
+          ...account,
+          userId,
+          currency,
+          color: "#314ef2",
+          openingBalance: opening(account.openingBalance, currency),
+          isDefault: true,
+        });
+        await chosen.save({ session });
+      }
     }
+    const accountId = chosen._id;
     if (income) {
       const amount = setupIncome(income.amount, currency);
       const categoryId = await category(
@@ -126,6 +154,7 @@ export function startDemo(
       date: todayIn(timezone),
       isDemo: true,
       note: "بيانات تجريبية",
+      accountId: (await ensureDefault(userId, currency, session))._id,
     };
     const scale = currency === "SYP" ? 1000n : 1n;
     await new Income({

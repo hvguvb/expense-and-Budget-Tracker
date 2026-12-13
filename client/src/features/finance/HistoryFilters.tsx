@@ -22,12 +22,12 @@ export function initialFilters(): Filter {
   const url = new URLSearchParams(location.search);
   return {
     q: "",
-    type: "",
+    type: url.get("type") ?? "",
     categoryId: url.get("categoryId") ?? "",
     accountId: url.get("accountId") ?? "",
-    currency: "",
-    from: "",
-    to: "",
+    currency: url.get("currency") ?? "",
+    from: url.get("from") ?? "",
+    to: url.get("to") ?? "",
     min: "",
     max: "",
     sort: "date",

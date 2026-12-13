@@ -11,7 +11,7 @@ import {
 import { AllocationFields } from "./AllocationFields";
 import { expenseCategories, initialDraft, planItems, timezone } from "./data";
 
-const steps = ["اختر عملتك", "سجّل دخلك", "وزّع ميزانيتك", "أضف حسابك الأول"];
+const steps = ["اختر عملتك", "سجّل دخلك", "وزّع ميزانيتك", "خصّص حسابك الرئيسي"];
 export function Onboarding({ data, busy, run }: Actions) {
   const categories = expenseCategories(data.categories);
   const [step, go] = useState(0);
@@ -20,7 +20,7 @@ export function Onboarding({ data, busy, run }: Actions) {
     [source, setSource] = useState("salary");
   const [draft, setDraft] = useState(() => initialDraft(categories));
   const [usePlan, setPlan] = useState(true);
-  const [name, setName] = useState(""),
+  const [name, setName] = useState("الحساب الرئيسي"),
     [type, setType] = useState("cash"),
     [opening, setOpening] = useState("0");
   const key = useRef(crypto.randomUUID());
@@ -150,8 +150,8 @@ export function Onboarding({ data, busy, run }: Actions) {
         {step === 3 && (
           <>
             <p>
-              أدخل الرصيد قبل الدخل الذي سجّلته في الخطوة السابقة لتجنّب احتسابه
-              مرتين.
+              يُخصّص حساب رئيسي للعملة المختارة. أدخل الرصيد قبل الدخل الذي سجّلته
+              في الخطوة السابقة لتجنّب احتسابه مرتين.
             </p>
             <label>
               اسم الحساب
@@ -222,7 +222,7 @@ export function Onboarding({ data, busy, run }: Actions) {
             {step === 0
               ? "تخطّي الإعداد"
               : step === 3
-                ? "إنهاء بلا حساب"
+                ? "استخدام الحساب الرئيسي"
                 : "تخطّي الخطوة"}
           </button>
         </div>

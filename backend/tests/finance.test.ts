@@ -3,9 +3,85 @@ import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
 import { connectDatabase, disconnectDatabase } from "../src/config/database.js";
-import { Ledger } from "../src/models/finance.js";
+import { Account, Ledger, Income, Expense } from "../src/models/finance.js";
 import { actor, acct, app } from "./financeFixture.js";
+import { todayIn } from "../src/services/planning/period.js";
 let db: MongoMemoryReplSet;
+it("uses the chosen timezone for the current day near midnight", () => {
+  const instant = new Date("2026-01-01T22:30:00Z");
+  expect(todayIn("UTC", instant)).toBe("2026-01-01");
+  expect(todayIn("Asia/Damascus", instant)).toBe("2026-01-02");
+});
+
+it("excludes future income and transfers from current account balances while retaining transaction history", async () => {
+  const a = await actor(),
+    other = await actor();
+  const bank = await acct(a, "USD", "100"),
+    cash = await acct(a, "USD");
+  const foreign = await acct(other, "USD", "500");
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const tomorrow = new Date(today.getTime() + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const income = {
+    ...base,
+    date: yesterday,
+    amount: "20",
+    categoryId: a.income,
+    source: "salary",
+    accountId: bank,
+  };
+  await a.req("post", "/income").send(income).expect(201);
+  await a
+    .req("post", "/income")
+    .send({ ...income, date: tomorrow, amount: "200" })
+    .expect(201);
+  await a
+    .req("post", "/income")
+    .send({ ...income, currency: "EUR", accountId: null, date: tomorrow })
+    .expect(201);
+  await a
+    .req("post", "/transfers")
+    .send({
+      ...base,
+      date: tomorrow,
+      amount: "30",
+      fromAccountId: bank,
+      toAccountId: cash,
+    })
+    .expect(201);
+  const result = (await a.req("get", "/accounts?timezone=UTC").expect(200))
+    .body;
+  expect(result.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: bank,
+        balance: "120.00",
+        hasTransactions: true,
+      }),
+      expect.objectContaining({
+        id: cash,
+        balance: "0.00",
+        hasTransactions: true,
+      }),
+    ]),
+  );
+  expect(result.items.some((item: { id: string }) => item.id === foreign)).toBe(
+    false,
+  );
+  expect(result.totals).toEqual(
+    expect.arrayContaining([
+      { currency: "USD", balance: "120.00" },
+      { currency: "EUR", balance: "0.00" },
+      { currency: "SYP", balance: "0" },
+    ]),
+  );
+  expect(result.unassigned).toEqual([]);
+  await a.req("get", "/accounts?timezone=invalid").expect(400);
+});
 const base = {
   date: "2026-02-28",
   amount: "9.99",
@@ -357,7 +433,9 @@ it("deletes unused and archived accounts while preserving transfer history and e
     .req("delete", path)
     .send({ version: 0 })
     .expect(200, { deleted: true });
-  expect((await a.req("get", "/accounts")).body.items).toHaveLength(0);
+  expect((await a.req("get", "/accounts")).body.items).toMatchObject([
+    { currency: "SYP", isDefault: true },
+  ]);
   const fromAccountId = await acct(a, "USD", "100"),
     toAccountId = await acct(a);
   await a
@@ -395,8 +473,8 @@ it("deletes unused and archived accounts while preserving transfer history and e
       .expect(404);
   }
   const result = (await a.req("get", "/accounts")).body;
-  expect(result.items).toHaveLength(0);
-  expect(result.totals).toEqual([]);
+  expect(result.items).toMatchObject([{ currency: "SYP", isDefault: true }]);
+  expect(result.totals).toEqual([{ currency: "SYP", balance: "0" }]);
   expect((await a.req("get", "/transfers")).body.totalItems).toBe(1);
   await a
     .req("post", "/expenses")
@@ -434,7 +512,12 @@ it("updates both transfer legs on edits and restores balances on deletion", asyn
         expect.objectContaining({ id: cash, balance: cashBalance }),
       ]),
     );
-    expect(accounts.totals).toEqual([{ currency: "USD", balance: "100.00" }]);
+    expect(accounts.totals).toEqual(
+      expect.arrayContaining([
+        { currency: "USD", balance: "100.00" },
+        { currency: "SYP", balance: "0" },
+      ]),
+    );
   }
   await checkBalances("74.70", "25.30");
   await a.req("delete", path).send({ version: row.version }).expect(409);
@@ -468,4 +551,143 @@ it("rejects another user's transfer accounts, edits, deletion and duplication", 
   expect(
     (await b.req("get", "/transactions").expect(200)).body.totalItems,
   ).toBe(0);
+});
+it("migrates only this owner's unassigned history once and supports partial transfers without changing totals", async () => {
+  const a = await actor(),
+    b = await actor();
+  const car = await acct(a, "SYP");
+  const common = {
+    userId: a.user._id,
+    date: base.date,
+    currency: "SYP",
+    categoryId: a.income,
+    source: "salary",
+    amount: 3000n,
+  } as const;
+  await Account.deleteMany({ userId: a.user._id, isDefault: true });
+  const old = await Income.create(common);
+  await Expense.create({
+    userId: a.user._id,
+    date: base.date,
+    currency: "SYP",
+    categoryId: a.expense,
+    amount: 200n,
+  });
+  await Income.create({ ...common, currency: "USD", amount: 17700n });
+  const foreign = await Income.create({
+    ...common,
+    userId: b.user._id,
+    categoryId: b.income,
+  });
+  const before = (
+    await a.req("get", "/dashboard?currency=SYP&month=2026-02").expect(200)
+  ).body;
+  const init = () => a.req("post", "/finance/init").expect(204);
+  await Promise.all([init(), init()]);
+  await init();
+  const accounts = async () =>
+    (await a.req("get", "/accounts").expect(200)).body;
+  const snapshot = await accounts();
+  expect(snapshot.items).toHaveLength(3);
+  expect(snapshot.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        currency: "SYP",
+        isDefault: true,
+        balance: "2800",
+      }),
+      expect.objectContaining({
+        currency: "USD",
+        isDefault: true,
+        balance: "177.00",
+      }),
+      expect.objectContaining({ id: car, balance: "0" }),
+    ]),
+  );
+  const main = await Account.findOne({
+    userId: a.user._id,
+    currency: "SYP",
+    isDefault: true,
+  }).orFail();
+  const migrated = await Income.findById(old._id).orFail();
+  expect(String(migrated.accountId)).toBe(main.id);
+  expect(migrated.createdAt).toEqual(old.createdAt);
+  expect(migrated.amount).toBe(3000n);
+  expect((await Income.findById(foreign._id))?.accountId).toBeNull();
+  expect(await Ledger.countDocuments({ userId: a.user._id })).toBe(3);
+  await a
+    .req("post", "/transfers")
+    .send({
+      date: base.date,
+      currency: "SYP",
+      amount: "800",
+      fromAccountId: main.id,
+      toAccountId: car,
+    })
+    .expect(201);
+  const after = await accounts();
+  expect(after.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: main.id, balance: "2000" }),
+      expect.objectContaining({ id: car, balance: "800" }),
+    ]),
+  );
+  expect(after.totals).toEqual(snapshot.totals);
+  expect(
+    (await a.req("get", "/dashboard?currency=SYP&month=2026-02").expect(200))
+      .body,
+  ).toEqual(before);
+});
+
+it("protects the default and switches only future automatic assignments for one owner and currency", async () => {
+  const a = await actor(),
+    b = await actor();
+  const car = await acct(a, "SYP");
+  const main = await Account.findOne({
+    userId: a.user._id,
+    currency: "SYP",
+    isDefault: true,
+  }).orFail();
+  const path = "/accounts/" + main.id;
+  await a.req("delete", path).send({ version: main.__v }).expect(400);
+  await a
+    .req("put", path)
+    .send({
+      version: main.__v,
+      name: main.name,
+      type: main.type,
+      color: main.color,
+      openingBalance: "0",
+      isArchived: true,
+    })
+    .expect(400);
+  const spend = async (currency: string) =>
+    (
+      await a
+        .req("post", "/expenses")
+        .send({ ...base, amount: "15", currency, categoryId: a.expense })
+        .expect(201)
+    ).body;
+  const old = await spend("SYP");
+  expect(old.accountId).toBe(main.id);
+  const [usd, usd2] = await Promise.all([spend("USD"), spend("USD")]);
+  expect(usd.accountId).toBeTruthy();
+  expect(usd2.accountId).toBe(usd.accountId);
+  const change = "/accounts/" + car + "/default";
+  await b.req("put", change).send({ version: 0 }).expect(404);
+  await a.req("put", change).send({ version: 6 }).expect(409);
+  await a.req("put", change).send({ version: 0 }).expect(204);
+  await a.req("post", "/finance/init").expect(204);
+  expect((await spend("SYP")).accountId).toBe(car);
+  expect((await spend("USD")).accountId).toBe(usd.accountId);
+  expect((await a.req("get", "/expenses/" + old.id)).body.accountId).toBe(
+    main.id,
+  );
+  expect(
+    await Account.countDocuments({
+      userId: a.user._id,
+      currency: "SYP",
+      isDefault: true,
+    }),
+  ).toBe(1);
 });

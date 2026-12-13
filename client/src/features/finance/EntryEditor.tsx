@@ -39,6 +39,9 @@ export function EntryEditor({
     [cat, setCat] = useState(initial?.categoryId ?? "");
   const [fromAccount, setFromAccount] = useState(initial?.fromAccountId ?? "");
   const [toAccount, setToAccount] = useState(initial?.toAccountId ?? "");
+  const [source, setSource] = useState<keyof typeof sources>(
+    initial?.source ?? "salary",
+  );
   const available = data.accounts.items.filter(
     (a) =>
       a.currency === currency &&
@@ -54,11 +57,7 @@ export function EntryEditor({
   );
   const defaultIncome =
     type === "income"
-      ? cats.find(
-          (c) =>
-            c.isDefault &&
-            c.nameArabic === sources[initial?.source ?? "salary"],
-        )
+      ? cats.find((c) => c.isDefault && c.nameArabic === sources[source])
       : undefined;
   const active = cats.find((c) => c._id === cat) ?? defaultIncome ?? cats[0];
   const attempt = useRef({ body: "", key: "" });
@@ -73,9 +72,10 @@ export function EntryEditor({
     .filter((id) => !available.some((a) => a.id === id))
     .map((id) => ({ id, name: "حساب محذوف (للسجل الحالي)" }));
   const accountChoices = [...available, ...historical];
+  const defaultAccount = available.find((a) => a.isDefault);
   const accountOptions = accountChoices.map((a) => (
     <option key={a.id} value={a.id}>
-      {a.name}
+      {a.name} · {currency}
     </option>
   ));
   return (
@@ -228,7 +228,7 @@ export function EntryEditor({
                   .filter((a) => a.id !== fromAccount)
                   .map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name} · {currency}
                     </option>
                   ))}
               </select>
@@ -244,7 +244,17 @@ export function EntryEditor({
                 style={{
                   borderInlineStart: "6px solid " + (active?.color ?? "#111"),
                 }}
-                onChange={(e) => setCat(e.target.value)}
+                onChange={(e) => {
+                  const selected = cats.find((c) => c._id === e.target.value);
+                  setCat(e.target.value);
+                  if (type === "income" && selected?.isDefault) {
+                    const matching = Object.entries(sources).find(
+                      ([, label]) => label === selected.nameArabic,
+                    );
+                    if (matching)
+                      setSource(matching[0] as keyof typeof sources);
+                  }
+                }}
                 required
               >
                 <CategoryOptions list={cats} />
@@ -255,8 +265,9 @@ export function EntryEditor({
                 مصدر الدخل
                 <select
                   name="source"
-                  defaultValue={initial?.source ?? "salary"}
+                  value={source}
                   onChange={(e) => {
+                    setSource(e.target.value as keyof typeof sources);
                     const label =
                       sources[e.target.value as keyof typeof sources];
                     const matching = cats.find(
@@ -276,19 +287,19 @@ export function EntryEditor({
                 name="accountId"
                 aria-describedby={accountHint}
                 defaultValue={
-                  initial
-                    ? (initial.accountId ?? "")
-                    : available.length === 1
-                      ? available[0]!.id
-                      : ""
+                  initial && initial.currency === currency && initial.accountId
+                    ? initial.accountId
+                    : (defaultAccount?.id ?? "")
                 }
               >
-                <option value="">بدون ربط بحساب (اختياري)</option>
+                {!defaultAccount && (
+                  <option value="">الحساب الرئيسي (سيُنشأ عند الحفظ)</option>
+                )}
                 {accountOptions}
               </select>
             </label>
             <small id={accountHint}>
-              المعاملة غير المرتبطة بحساب تظهر في الملخص العام فقط.
+              تُربط المعاملة بالحساب الرئيسي للعملة ما لم تختر حساباً آخر.
             </small>
           </>
         )}
