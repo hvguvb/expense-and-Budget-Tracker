@@ -5,6 +5,18 @@ import { User } from "../models/user.js";
 import { Session } from "../models/session.js";
 import { ActionToken } from "../models/actionToken.js";
 import { Category } from "../models/category.js";
+import {
+  SavingsGoal,
+  GoalContribution,
+  Debt,
+  DebtPayment,
+  GoalDebtRequest,
+} from "../models/goals.js";
+import {
+  RecurringRule,
+  RecurringOccurrence,
+  RecurringRequest,
+} from "../models/recurring.js";
 
 export async function connectDatabase(uri: string) {
   try {
@@ -25,6 +37,14 @@ export async function connectDatabase(uri: string) {
       Session.createIndexes(),
       ActionToken.createIndexes(),
       Category.createIndexes(),
+      RecurringRule.createIndexes(),
+      RecurringOccurrence.createIndexes(),
+      RecurringRequest.createIndexes(),
+      SavingsGoal.createIndexes(),
+      GoalContribution.createIndexes(),
+      Debt.createIndexes(),
+      DebtPayment.createIndexes(),
+      GoalDebtRequest.createIndexes(),
     ]);
   } catch {
     await mongoose.disconnect();

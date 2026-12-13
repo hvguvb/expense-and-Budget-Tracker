@@ -35,6 +35,16 @@ import { history } from "../services/finance/history.js";
 import * as v from "../validators/finance.js";
 import { planningRoutes } from "./planning.js";
 import { timezone } from "../validators/planning.js";
+import { recurringInput, recurringEdit } from "../validators/recurring.js";
+import * as goalsValidator from "../validators/goals.js";
+import * as goalsService from "../services/finance/goals.js";
+import {
+  listRules,
+  createRule,
+  editRule,
+  changeRule,
+  processRules,
+} from "../services/planning/recurring.js";
 export function financeRoutes(cfg: AuthConfig) {
   const router = express.Router(),
     cookies = browserCookies(cfg);
@@ -60,6 +70,158 @@ export function financeRoutes(cfg: AuthConfig) {
     next();
   });
   router.use(planningRoutes);
+  router.get("/goals", async (req, res) =>
+    res.json(
+      await goalsService.goals(
+        res.locals.owner,
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.post("/goals", async (req, res) =>
+    res
+      .status(201)
+      .json(
+        await goalsService.createGoal(
+          res.locals.owner,
+          goalsValidator.goalCreate.parse(req.body),
+          v.key.parse(req.get("Idempotency-Key")),
+          z.strictObject({ timezone }).parse(req.query).timezone,
+        ),
+      ),
+  );
+  router.put("/goals/:id", async (req, res) =>
+    res.json(
+      await goalsService.editGoal(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        goalsValidator.goalEdit.parse(req.body),
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.post("/goals/:id/status", async (req, res) =>
+    res.json(
+      await goalsService.setGoalStatus(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        goalsValidator.goalStatus.parse(req.body),
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.get("/goals/:id/contributions", async (req, res) =>
+    res.json(
+      await goalsService.contributions(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+      ),
+    ),
+  );
+  router.post("/goals/:id/contributions", async (req, res) =>
+    res.json(
+      await goalsService.contribute(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        goalsValidator.contribution.parse(req.body),
+        v.key.parse(req.get("Idempotency-Key")),
+      ),
+    ),
+  );
+  router.get("/debts", async (req, res) =>
+    res.json(
+      await goalsService.debts(
+        res.locals.owner,
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.post("/debts", async (req, res) =>
+    res
+      .status(201)
+      .json(
+        await goalsService.createDebt(
+          res.locals.owner,
+          goalsValidator.debtCreate.parse(req.body),
+          v.key.parse(req.get("Idempotency-Key")),
+          z.strictObject({ timezone }).parse(req.query).timezone,
+        ),
+      ),
+  );
+  router.put("/debts/:id", async (req, res) =>
+    res.json(
+      await goalsService.editDebt(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        goalsValidator.debtEdit.parse(req.body),
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.get("/debts/:id/payments", async (req, res) =>
+    res.json(
+      await goalsService.payments(res.locals.owner, v.id.parse(req.params.id)),
+    ),
+  );
+  router.post("/debts/:id/payments", async (req, res) =>
+    res.json(
+      await goalsService.payDebt(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        goalsValidator.payment.parse(req.body),
+        v.key.parse(req.get("Idempotency-Key")),
+      ),
+    ),
+  );
+  router.get("/recurring/upcoming", async (req, res) =>
+    res.json(
+      await listRules(
+        res.locals.owner,
+        true,
+        z.strictObject({ timezone }).parse(req.query).timezone,
+      ),
+    ),
+  );
+  router.post("/recurring/process", async (_req, res) =>
+    res.json(await processRules(res.locals.owner)),
+  );
+  router.get("/recurring", async (_req, res) =>
+    res.json(await listRules(res.locals.owner)),
+  );
+  router.post("/recurring", async (req, res) =>
+    res
+      .status(201)
+      .json(
+        await createRule(
+          res.locals.owner,
+          recurringInput.parse(req.body),
+          v.key.parse(req.get("Idempotency-Key")),
+        ),
+      ),
+  );
+  router.put("/recurring/:id", async (req, res) => {
+    const data = recurringEdit.parse(req.body);
+    res.json(
+      await editRule(
+        res.locals.owner,
+        v.id.parse(req.params.id),
+        data.data,
+        data.version,
+      ),
+    );
+  });
+  for (const action of ["pause", "resume", "cancel"] as const)
+    router.post("/recurring/:id/" + action, async (req, res) => {
+      const data = z.strictObject({ version: v.version }).parse(req.body);
+      res.json(
+        await changeRule(
+          res.locals.owner,
+          v.id.parse(req.params.id),
+          action,
+          data.version,
+        ),
+      );
+    });
   router.post("/finance/init", async (_req, res) => {
     await initCategories(res.locals.owner);
     await migrateDefaults(res.locals.owner);

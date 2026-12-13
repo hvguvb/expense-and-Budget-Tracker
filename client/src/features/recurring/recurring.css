@@ -1,0 +1,178 @@
+.recurring {
+  display: grid;
+  gap: 20px;
+  color: #233b30;
+}
+.recurring-title {
+  margin-bottom: 0;
+  align-items: end;
+}
+.recurring-title h1,
+.recurring-title p,
+.recurring-intro p,
+.recurring-empty p {
+  margin: 0;
+}
+.recurring-title h1 {
+  margin: 4px 0;
+}
+.recurring-title p:last-child,
+.recurring-intro p,
+.recurring-empty p {
+  color: #586b60;
+}
+.recurring-eyebrow {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #527563;
+}
+.recurring-intro,
+.recurring-card,
+.recurring-empty {
+  background: #fff;
+  border: 1px solid #d9e4db;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 6px 20px rgba(32, 65, 44, 0.05);
+}
+.recurring-intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  background: #eff6ed;
+}
+.recurring-intro p {
+  margin-top: 4px;
+  font-size: 0.86rem;
+}
+.recurring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 14px;
+}
+.recurring-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.recurring-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.recurring-card > .money {
+  font-size: 1.4rem;
+}
+.recurring-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #617468;
+}
+.recurring-status {
+  border-radius: 20px;
+  background: #e6f3e9;
+  color: #245a37;
+  font-weight: 800;
+  padding: 4px 10px;
+}
+.recurring-status.paused {
+  background: #fff2d7;
+  color: #77551c;
+}
+.recurring-status.cancelled,
+.recurring-status.completed {
+  background: #edf0ed;
+  color: #58645d;
+}
+.recurring-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border-top: 1px solid #e5ece6;
+  padding-top: 12px;
+}
+.recurring-meta span {
+  display: grid;
+  gap: 3px;
+  color: #62756a;
+  font-size: 0.77rem;
+  overflow-wrap: anywhere;
+}
+.recurring-meta strong {
+  color: #243f30;
+  font-size: 0.87rem;
+}
+.recurring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.recurring-blocked {
+  padding: 9px;
+  background: #fff1dd;
+  color: #704719;
+  border-radius: 8px;
+  margin: 0;
+}
+.recurring-form-note {
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: #52675a;
+  background: #f1f7f0;
+  padding: 10px;
+  border-radius: 8px;
+}
+.upcoming {
+  display: grid;
+  gap: 14px;
+}
+.upcoming .pair h2 {
+  margin-bottom: 4px;
+}
+.upcoming ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.upcoming li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #f4f8f2;
+  border-radius: 10px;
+}
+.upcoming li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.upcoming li > div:last-child {
+  text-align: end;
+}
+.upcoming small {
+  color: #607465;
+}
+.upcoming-empty {
+  color: #607465;
+}
+@media (max-width: 600px) {
+  .recurring-intro,
+  .recurring-card {
+    padding: 16px;
+  }
+  .recurring-title button {
+    width: 100%;
+  }
+}

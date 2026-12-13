@@ -8,13 +8,29 @@ import {
 } from "./config/database.js";
 
 import { authConfig } from "./config/auth.js";
+import { processRules } from "./services/planning/recurring.js";
 const auth = authConfig(process.env);
 const config = loadEnv(process.env);
 let server: Server | undefined;
 let stopping = false;
+let scheduler: ReturnType<typeof setInterval> | undefined;
+let running: Promise<void> | undefined;
+function runScheduler() {
+  if (running || stopping) return;
+  running = processRules()
+    .then(() => undefined)
+    .catch(() => {
+      console.error("Recurring scheduler failed");
+    })
+    .finally(() => {
+      running = undefined;
+    });
+}
 async function shutdown() {
   if (stopping) return;
   stopping = true;
+  if (scheduler) clearInterval(scheduler);
+  await running;
   try {
     if (server?.listening) {
       const active = server;
@@ -41,6 +57,8 @@ async function start() {
   server = createApp(auth).listen(config.PORT, () =>
     console.info("API listening on port", config.PORT),
   );
+  runScheduler();
+  scheduler = setInterval(runScheduler, 60_000);
   server.once("error", () => {
     console.error("HTTP listener failed");
     process.exitCode = 1;

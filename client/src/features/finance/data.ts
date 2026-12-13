@@ -43,6 +43,7 @@ export interface Category {
 }
 export interface Entry {
   isDemo: boolean;
+  isRecurring?: boolean;
   id: string;
   type: Kind;
   currency: string;

@@ -12,6 +12,8 @@ import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
 import { HistoryPage } from "./HistoryPage";
 import "./workspace.css";
+import { GoalsPage, DebtsPage } from "../goals/GoalsPage";
+import { RecurringPage } from "../recurring/RecurringPage";
 import { ReportsPage } from "../reports/ReportsPage";
 import { PlanningPage } from "../planning/PlanningPage";
 import { Onboarding } from "../planning/Onboarding";
@@ -20,8 +22,11 @@ import { timezone } from "../planning/data";
 const pages = {
   "/dashboard": "لوحة التحكم",
   "/budgets": "الميزانيات",
+  "/goals": "الأهداف",
+  "/debts": "الديون",
   "/charts": "الرسوم البيانية",
   "/transactions": "المعاملات",
+  "/recurring": "المتكررة",
   "/income": "الدخل",
   "/accounts": "الحسابات",
   "/transfers": "التحويلات",
@@ -199,6 +204,12 @@ export function Workspace({ path }: { path: string }) {
                 />
               ) : path === "/reports" || path === "/charts" ? (
                 <ReportsPage data={props.data} revision={revision} />
+              ) : path === "/recurring" ? (
+                <RecurringPage {...props} revision={revision} />
+              ) : path === "/goals" ? (
+                <GoalsPage {...props} revision={revision} />
+              ) : path === "/debts" ? (
+                <DebtsPage {...props} revision={revision} />
               ) : path === "/accounts" ? (
                 <AccountsPage {...props} />
               ) : path === "/categories" ? (

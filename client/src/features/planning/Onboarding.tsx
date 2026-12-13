@@ -24,6 +24,7 @@ export function Onboarding({ data, busy, run }: Actions) {
     [type, setType] = useState("cash"),
     [opening, setOpening] = useState("0");
   const key = useRef(crypto.randomUUID());
+  const [createGoal, setCreateGoal] = useState(false);
   const [checking, setChecking] = useState(false),
     [error, setError] = useState("");
   const pending = busy || checking;
@@ -43,7 +44,8 @@ export function Onboarding({ data, busy, run }: Actions) {
     const saved = await run(() =>
       finance("/onboarding", "POST", body, key.current),
     );
-    if (saved) location.replace("/dashboard");
+    if (saved)
+      location.replace(!skipAll && createGoal ? "/goals?new=1" : "/dashboard");
   }
   if (done) return <a href="/dashboard">الانتقال إلى لوحة التحكم</a>;
   return (
@@ -179,6 +181,14 @@ export function Onboarding({ data, busy, run }: Actions) {
                 value={opening}
                 onChange={(e) => setOpening(e.target.value)}
               />
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={createGoal}
+                onChange={(e) => setCreateGoal(e.target.checked)}
+              />{" "}
+              إعداد هدف ادخار بعد فتح الدفتر (اختياري)
             </label>
           </>
         )}

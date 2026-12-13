@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import type { z } from "zod";
 import { Account, Ledger } from "../../models/finance.js";
+import { SavingsGoal } from "../../models/goals.js";
 import * as v from "../../validators/finance.js";
 import { formatMinorUnits, type Currency } from "../../utils/money.js";
 import { invalid, minor, missing, oid, revision, write } from "./common.js";
@@ -36,6 +37,11 @@ export function editAccount(
     revision(row.__v, data.version);
     if (row.isDefault && data.isArchived)
       throw invalid("اختر حساباً رئيسياً آخر لهذه العملة قبل الأرشفة.");
+    if (
+      (data.isArchived || data.type !== "savings") &&
+      (await SavingsGoal.exists({ userId, accountId: row._id }).session(tx))
+    )
+      throw invalid("الحساب مرتبط بهدف ادخار ويجب إبقاؤه حساب ادخار نشطاً.");
     row.set({
       name: data.name,
       type: data.type,
@@ -57,6 +63,8 @@ export function removeAccount(userId: string, id: string, version: number) {
     revision(row.__v, version);
     if (row.isDefault)
       throw invalid("اختر حساباً رئيسياً آخر لهذه العملة قبل الحذف.");
+    if (await SavingsGoal.exists({ userId, accountId: row._id }).session(tx))
+      throw invalid("الحساب مرتبط بهدف ادخار ولا يمكن حذفه.");
     const used = await Ledger.exists({
       userId,
       $or: [{ accountId: id }, { fromAccountId: id }, { toAccountId: id }],

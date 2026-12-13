@@ -11,6 +11,7 @@ import {
   type Kind,
 } from "../../models/finance.js";
 import { Category } from "../../models/category.js";
+import { GoalContribution } from "../../models/goals.js";
 import type { Entry, selected } from "../../validators/finance.js";
 import type { z } from "zod";
 import { formatMinorUnits } from "../../utils/money.js";
@@ -69,7 +70,7 @@ async function usableCategory(
   if (c.isArchived && String(original?.categoryId) !== id)
     throw invalid("التصنيف مؤرشف.");
 }
-async function fields(
+export async function fields(
   userId: string,
   data: Entry,
   tx: ClientSession,
@@ -195,6 +196,12 @@ export function editEntry(
   return write(userId, async (tx) => {
     const row = await owned(userId, id, type, tx);
     revision(row.__v, version);
+    if (
+      await GoalContribution.exists({ userId, transactionId: row._id }).session(
+        tx,
+      )
+    )
+      throw invalid("تحويل الادخار مرتبط بهدف ولا يمكن تعديله.");
     if (row.type !== data.type) throw invalid("لا يمكن تغيير نوع العملية.");
     row.set(await fields(userId, data, tx, row));
     await row.save({ session: tx });
@@ -210,6 +217,12 @@ export function deleteEntry(
   return write(userId, async (tx) => {
     const row = await owned(userId, id, type, tx);
     revision(row.__v, version);
+    if (
+      await GoalContribution.exists({ userId, transactionId: row._id }).session(
+        tx,
+      )
+    )
+      throw invalid("تحويل الادخار مرتبط بهدف ولا يمكن حذفه.");
     await row.deleteOne({ session: tx });
   });
 }
@@ -224,6 +237,13 @@ export function bulkEntries(
       _id: { $in: items.map((x) => x.id) },
     }).session(tx);
     if (rows.length !== items.length) throw missing();
+    if (
+      await GoalContribution.exists({
+        userId,
+        transactionId: { $in: rows.map((row) => row._id) },
+      }).session(tx)
+    )
+      throw invalid("تحويل الادخار مرتبط بهدف ولا يمكن تغييره.");
     const versions = new Map(items.map((x) => [x.id, x.version]));
     for (const row of rows) revision(row.__v, versions.get(row.id)!);
     if (categoryId) {

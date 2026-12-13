@@ -7,6 +7,8 @@ import { BudgetEditor } from "./BudgetEditor";
 import { BudgetList, Warnings } from "./BudgetList";
 import { Overview } from "./Overview";
 import { CurrencyBalances } from "./CurrencyBalances";
+import { SavingsInsight } from "../goals/GoalsPage";
+import { UpcomingPayments } from "../recurring/RecurringPage";
 import { HistoryPage } from "../finance/HistoryPage";
 import { currentMonth, months, timezone, type Summary } from "./data";
 
@@ -230,6 +232,12 @@ export function PlanningPage(props: Props) {
                 add={() => open("entry")}
               />
               <Warnings report={r} categories={data.categories} />
+              <SavingsInsight currency={currency} revision={revision} />
+              <UpcomingPayments
+                data={data}
+                currency={currency}
+                revision={revision}
+              />
             </>
           )}
           <section className="plan-panel budget-panel">

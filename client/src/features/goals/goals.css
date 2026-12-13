@@ -1,0 +1,178 @@
+.financial-goals {
+  display: grid;
+  gap: 18px;
+  color: #253c30;
+}
+.goal-title {
+  margin: 0;
+  align-items: end;
+}
+.goal-title h1,
+.goal-title p,
+.goal-card h2,
+.goal-card p {
+  margin: 0;
+}
+.goal-title p:last-child {
+  color: #596d60;
+}
+.goal-eyebrow {
+  color: #527965;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.goal-intro,
+.goal-empty,
+.goal-card {
+  border-radius: 15px;
+  border: 1px solid #d9e5dc;
+  padding: 18px;
+  background: white;
+}
+.goal-intro {
+  margin: 0;
+  background: #eff6ed;
+  color: #415e4b;
+}
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+.goal-card {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  min-width: 0;
+  box-shadow: 0 6px 20px rgba(32, 65, 44, 0.05);
+}
+.goal-card-top,
+.goal-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.goal-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: 1.2rem;
+}
+.goal-state {
+  border-radius: 20px;
+  padding: 4px 10px;
+  background: #e6f3e9;
+  color: #245a37;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.goal-state.overdue {
+  background: #fff0df;
+  color: #804714;
+}
+.goal-card h2 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.goal-card progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #39775b;
+}
+.goal-amount {
+  font-weight: 750;
+}
+.goal-progress {
+  color: #5b7062;
+  font-size: 0.82rem;
+}
+.goal-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border-top: 1px solid #e5ece6;
+  padding-top: 12px;
+}
+.goal-meta > span {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #62756a;
+  overflow-wrap: anywhere;
+}
+.goal-meta strong {
+  color: #263f30;
+}
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.goal-hint {
+  font-size: 0.83rem;
+  line-height: 1.7;
+  color: #4a6553;
+  background: #f0f6ef;
+  border-radius: 9px;
+  padding: 10px;
+}
+.goal-filter {
+  display: grid;
+  gap: 5px;
+  max-width: 220px;
+  font-weight: 700;
+}
+.goal-history ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.goal-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f3f7f2;
+}
+.goal-history li div {
+  display: grid;
+  gap: 4px;
+}
+.goal-history small {
+  color: #607465;
+}
+@media (max-width: 600px) {
+  .goal-title button {
+    width: 100%;
+  }
+  .goal-card,
+  .goal-intro {
+    padding: 15px;
+  }
+}
+.savings-insight {
+  display: grid;
+  gap: 12px;
+}
+.savings-insight ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.savings-insight li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  background: #eff6ed;
+  border-radius: 9px;
+}
