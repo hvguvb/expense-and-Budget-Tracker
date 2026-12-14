@@ -43,6 +43,7 @@ export interface Category {
 }
 export interface Entry {
   isDemo: boolean;
+  receipt?: { filename: string; contentType?: string; size?: number } | null;
   isRecurring?: boolean;
   id: string;
   type: Kind;

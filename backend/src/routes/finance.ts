@@ -33,6 +33,8 @@ import {
 } from "../services/finance/entries.js";
 import { history } from "../services/finance/history.js";
 import * as v from "../validators/finance.js";
+import { receiptRoutes } from "./receipts.js";
+import { phase9Routes } from "./phase9.js";
 import { planningRoutes } from "./planning.js";
 import { timezone } from "../validators/planning.js";
 import { recurringInput, recurringEdit } from "../validators/recurring.js";
@@ -61,14 +63,17 @@ export function financeRoutes(cfg: AuthConfig) {
     }),
     cookieParser(),
     cookies.protect,
-    express.json({ limit: "32kb" }),
   );
+  router.use("/imports", express.json({ limit: "600kb" }));
+  router.use(express.json({ limit: "32kb" }));
   router.use(async (req, res, next) => {
     res.locals.owner = (
       await authenticate(cfg, req.cookies[cookies.prefix + "access"])
     ).userId;
     next();
   });
+  router.use(receiptRoutes);
+  router.use(phase9Routes);
   router.use(planningRoutes);
   router.get("/goals", async (req, res) =>
     res.json(

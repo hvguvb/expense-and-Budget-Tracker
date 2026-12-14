@@ -288,3 +288,12 @@
     outline: 2px solid Highlight;
   }
 }
+.import-mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.finance dialog {
+  max-height: 90vh;
+  overflow: auto;
+}

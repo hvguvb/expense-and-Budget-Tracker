@@ -17,6 +17,7 @@ import type { z } from "zod";
 import { formatMinorUnits } from "../../utils/money.js";
 import { AuthError } from "../../utils/authError.js";
 import { invalid, minor, missing, revision, write } from "./common.js";
+import { removeReceipt } from "./receiptFiles.js";
 import { ensureDefault } from "./defaults.js";
 type Row = HydratedDocument<LedgerFields>;
 export function display(row: LedgerFields & { _id: unknown; __v: number }) {
@@ -38,6 +39,14 @@ export function display(row: LedgerFields & { _id: unknown; __v: number }) {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     version: row.__v,
+    receipt: row.receipt
+      ? {
+          filename: row.receipt.filename,
+          mime: row.receipt.mime,
+          size: row.receipt.size,
+          url: `/api/v1/receipts/${String(row._id)}`,
+        }
+      : null,
   };
 }
 async function owned(
@@ -208,13 +217,13 @@ export function editEntry(
     return display(row);
   });
 }
-export function deleteEntry(
+export async function deleteEntry(
   userId: string,
   id: string,
   version: number,
   type?: Kind,
 ) {
-  return write(userId, async (tx) => {
+  const key = await write(userId, async (tx) => {
     const row = await owned(userId, id, type, tx);
     revision(row.__v, version);
     if (
@@ -224,14 +233,16 @@ export function deleteEntry(
     )
       throw invalid("تحويل الادخار مرتبط بهدف ولا يمكن حذفه.");
     await row.deleteOne({ session: tx });
+    return row.receipt?.key;
   });
+  await removeReceipt(key);
 }
-export function bulkEntries(
+export async function bulkEntries(
   userId: string,
   items: z.infer<typeof selected>,
   categoryId?: string,
 ) {
-  return write(userId, async (tx) => {
+  const result = await write(userId, async (tx) => {
     const rows = await Ledger.find({
       userId,
       _id: { $in: items.map((x) => x.id) },
@@ -261,6 +272,11 @@ export function bulkEntries(
         { userId, _id: { $in: items.map((x) => x.id) } },
         { session: tx },
       );
-    return { count: rows.length };
+    return {
+      count: rows.length,
+      keys: categoryId ? [] : rows.map((row) => row.receipt?.key),
+    };
   });
+  await Promise.all(result.keys.map(removeReceipt));
+  return { count: result.count };
 }

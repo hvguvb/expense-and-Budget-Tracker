@@ -1,3 +1,4 @@
+import { downloadFinance } from "../../services/auth";
 import { useEffect, useState } from "react";
 import { friendlyError } from "../../services/auth";
 import { currencies, day, finance, type Data } from "../finance/data";
@@ -405,6 +406,45 @@ export function ReportsPage({
           <h1>التقارير</h1>
           <p>تابع دخلك ومصروفاتك واتجاهاتها خلال الفترة التي تختارها.</p>
         </div>
+      </div>
+      <div className="tools">
+        <label>
+          شهر التقرير PDF
+          <input
+            type="month"
+            value={period.from.slice(0, 7)}
+            onChange={(e) => {
+              if (e.target.value) {
+                const [year, month] = e.target.value.split("-").map(Number);
+                const end = new Date(year!, month!, 0).getDate();
+                setRange("custom");
+                setPeriod({
+                  from: e.target.value + "-01",
+                  to: e.target.value + "-" + String(end).padStart(2, "0"),
+                });
+              }
+            }}
+          />
+        </label>
+        <button
+          onClick={async () => {
+            try {
+              await downloadFinance(
+                "/exports/monthly?" +
+                  new URLSearchParams({
+                    month: period.from.slice(0, 7),
+                    currency,
+                  }),
+                "monthly-report.pdf",
+              );
+            } catch (e) {
+              setError(friendlyError(e));
+            }
+          }}
+          disabled={!valid}
+        >
+          تنزيل التقرير الشهري PDF
+        </button>
       </div>
       <section className="report-controls" aria-label="خيارات التقرير">
         <label>

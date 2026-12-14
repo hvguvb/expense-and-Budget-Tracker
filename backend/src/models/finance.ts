@@ -79,6 +79,12 @@ export interface LedgerFields {
   recurrenceRule: string | null;
   createdAt: Date;
   updatedAt: Date;
+  receipt?: {
+    key: string;
+    filename: string;
+    mime: string;
+    size: number;
+  } | null;
 }
 const ref = (modelName: string) => ({
   type: Schema.Types.ObjectId,
@@ -100,6 +106,18 @@ const schema = new Schema<LedgerFields>(
     isRecurring: { type: Boolean, default: false },
     isDemo: { type: Boolean, default: false },
     recurrenceRule: { type: String, default: null },
+    receipt: {
+      type: new Schema(
+        {
+          key: { type: String, required: true },
+          filename: { type: String, required: true },
+          mime: { type: String, required: true },
+          size: { type: Number, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { ...options, discriminatorKey: "type" },
 );

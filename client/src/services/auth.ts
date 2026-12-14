@@ -85,3 +85,51 @@ export function friendlyError(e: unknown) {
     ? e.message
     : "تعذّر الاتصال بالخادم. حاول مجدداً.";
 }
+
+/** Authenticated binary requests use the same CSRF and refresh handling as JSON calls. */
+export async function financeFile(
+  path: string,
+  method = "GET",
+  body?: Blob,
+): Promise<Response> {
+  async function send() {
+    const headers: Record<string, string> = {};
+    if (method !== "GET") {
+      const csrf = await fetch(base + "/csrf", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!csrf.ok) throw new Error("تعذّر التحقق من الاتصال.");
+      headers["X-CSRF-Token"] = (await csrf.json()).csrfToken;
+    }
+    if (body) headers["Content-Type"] = body.type;
+    const response = await fetch("/api/v1" + path, {
+      method,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      ...(body ? { body } : {}),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new ApiError(response.status, error.message || "تعذّر إكمال الطلب.");
+    }
+    return response;
+  }
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) throw error;
+    await refresh();
+    return send();
+  }
+}
+export async function downloadFinance(path: string, filename: string) {
+  const response = await financeFile(path);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

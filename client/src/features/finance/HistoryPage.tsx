@@ -1,3 +1,6 @@
+import { ImportDialog } from "./ImportDialog";
+import { downloadFinance } from "../../services/auth";
+import { Receipt } from "./Receipt";
 import { EntryTable } from "./EntryTable";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -40,6 +43,7 @@ export function HistoryPage(
     [checked, select] = useState<string[]>([]),
     [edit, setEdit] = useState<Entry | "new" | null>(null),
     [detail, setDetail] = useState<Entry | null>(null),
+    [importing, setImporting] = useState(false),
     [bulk, setBulk] = useState<{
       items: { id: string; version: number }[];
       type: Kind;
@@ -121,6 +125,58 @@ export function HistoryPage(
           </button>
         )}
       </div>
+      {!period && (
+        <div className="tools">
+          {!scope && (
+            <button className="quiet" onClick={() => setImporting(true)}>
+              استيراد CSV
+            </button>
+          )}
+          <button
+            className="quiet"
+            disabled={query !== f.q}
+            onClick={async () => {
+              try {
+                const exportParams = new URLSearchParams(params);
+                exportParams.delete("page");
+                await downloadFinance(
+                  "/exports/transactions?" + exportParams,
+                  "transactions.csv",
+                );
+              } catch (e) {
+                setError(friendlyError(e));
+              }
+            }}
+          >
+            تصدير المعاملات المصفّاة CSV
+          </button>
+          {!scope && (
+            <button
+              className="quiet"
+              onClick={async () => {
+                try {
+                  await downloadFinance(
+                    "/exports/personal",
+                    "personal-data.json",
+                  );
+                } catch (e) {
+                  setError(friendlyError(e));
+                }
+              }}
+            >
+              تصدير بياناتي الشخصية JSON
+            </button>
+          )}
+        </div>
+      )}
+      {importing && (
+        <ImportDialog
+          data={data}
+          busy={busy}
+          run={run}
+          close={() => setImporting(false)}
+        />
+      )}
       <HistoryFilters
         data={data}
         scope={scope}
@@ -269,6 +325,9 @@ export function HistoryPage(
             <dt>الملاحظة</dt>
             <dd>{detail.note || "بلا ملاحظة"}</dd>
           </dl>
+          {detail.type === "expense" && (
+            <Receipt entry={detail} busy={busy} run={run} updated={setDetail} />
+          )}
           <div className="tools">
             <button
               disabled={busy}

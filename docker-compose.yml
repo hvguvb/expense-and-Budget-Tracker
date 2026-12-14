@@ -23,6 +23,7 @@ services:
       PORT: "3000"
       CLIENT_URL: http://localhost:5173
       MONGODB_URI: mongodb://mongo:27017/expense_tracker?replicaSet=rs0
+      RECEIPTS_DIR: /app/receipt-data
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "500"
     depends_on:
@@ -31,6 +32,7 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - ./backend/src:/app/backend/src:ro
+      - receipt-data:/app/receipt-data
   web:
     build:
       context: .
@@ -44,3 +46,4 @@ services:
     depends_on: [api]
 volumes:
   mongo-data:
+  receipt-data:

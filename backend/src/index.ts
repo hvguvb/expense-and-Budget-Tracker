@@ -8,6 +8,7 @@ import {
 } from "./config/database.js";
 
 import { authConfig } from "./config/auth.js";
+import { reapReceipts } from "./routes/receipts.js";
 import { processRules } from "./services/planning/recurring.js";
 const auth = authConfig(process.env);
 const config = loadEnv(process.env);
@@ -15,6 +16,18 @@ let server: Server | undefined;
 let stopping = false;
 let scheduler: ReturnType<typeof setInterval> | undefined;
 let running: Promise<void> | undefined;
+let receiptTimer: ReturnType<typeof setInterval> | undefined;
+let receiptCleanup: Promise<void> | undefined;
+function runReceiptCleanup() {
+  if (receiptCleanup || stopping) return;
+  receiptCleanup = reapReceipts()
+    .catch(() => {
+      console.error("Receipt cleanup failed");
+    })
+    .finally(() => {
+      receiptCleanup = undefined;
+    });
+}
 function runScheduler() {
   if (running || stopping) return;
   running = processRules()
@@ -30,7 +43,8 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   if (scheduler) clearInterval(scheduler);
-  await running;
+  if (receiptTimer) clearInterval(receiptTimer);
+  await Promise.all([running, receiptCleanup]);
   try {
     if (server?.listening) {
       const active = server;
@@ -58,6 +72,8 @@ async function start() {
     console.info("API listening on port", config.PORT),
   );
   runScheduler();
+  runReceiptCleanup();
+  receiptTimer = setInterval(runReceiptCleanup, 60 * 60_000);
   scheduler = setInterval(runScheduler, 60_000);
   server.once("error", () => {
     console.error("HTTP listener failed");

@@ -3,7 +3,7 @@ import { Ledger, type LedgerFields } from "../../models/finance.js";
 import type { Filters } from "../../validators/finance.js";
 import { display } from "./entries.js";
 import { invalid, minor, oid } from "./common.js";
-export async function history(userId: string, f: Filters) {
+export async function history(userId: string, f: Filters, all = false) {
   const match: Record<string, unknown> = { userId: oid(userId) };
   if (f.type) match.type = f.type;
   if (f.currency) match.currency = f.currency;
@@ -53,6 +53,22 @@ export async function history(userId: string, f: Filters) {
     };
   }
   const sort = f.direction === "asc" ? 1 : -1;
+  if (all) {
+    const rows = await Ledger.aggregate<
+      LedgerFields & { _id: unknown; __v: number }
+    >([
+      { $match: match },
+      { $sort: { [f.sort]: sort, _id: sort } },
+      { $set: { amount: { $toString: "$amount" } } },
+    ]).allowDiskUse(true);
+    return {
+      items: rows.map(display),
+      page: 1,
+      limit: rows.length,
+      totalItems: rows.length,
+      totalPages: rows.length ? 1 : 0,
+    };
+  }
   const pipeline: PipelineStage[] = [
     { $match: match },
     { $sort: { [f.sort]: sort, _id: sort } },
