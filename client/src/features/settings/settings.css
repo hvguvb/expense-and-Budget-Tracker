@@ -292,3 +292,20 @@
 :root[data-theme="dark"] .planning .metrics > div:last-child h3 {
   color: #151821;
 }
+
+:root[data-theme="dark"] .finance .currency-card[aria-pressed="false"] .money,
+:root[data-theme="dark"]
+  .finance
+  .currency-card[aria-pressed="false"]
+  .money
+  small {
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] .finance .currency-card[aria-pressed="true"] .money,
+:root[data-theme="dark"]
+  .finance
+  .currency-card[aria-pressed="true"]
+  .money
+  small {
+  color: #151821;
+}

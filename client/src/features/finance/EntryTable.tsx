@@ -42,7 +42,10 @@ export function EntryTable({
         </thead>
         <tbody>
           {items.map((r) => (
-            <tr key={r.id}>
+            <tr
+              key={r.id}
+              className={r.isRecurring ? "recurring-row" : undefined}
+            >
               <td>
                 <input
                   type="checkbox"
@@ -61,9 +64,15 @@ export function EntryTable({
                 <bdi>{r.date}</bdi>
               </td>
               <td>
-                <strong>{types[r.type]}</strong>
+                <strong>
+                  {r.isRecurring && r.type === "expense"
+                    ? "مصاريف-"
+                    : types[r.type]}
+                </strong>
+                {r.isRecurring && (
+                  <mark className="recurring-label">متكررة</mark>
+                )}
                 {r.isDemo && <mark>تجريبي</mark>}
-                {r.isRecurring && <mark>متكررة</mark>}
                 <small>{r.note || (r.source ? sources[r.source] : "")}</small>
               </td>
               <td>

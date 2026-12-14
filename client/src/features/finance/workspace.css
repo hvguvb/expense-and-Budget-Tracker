@@ -297,3 +297,16 @@
   max-height: 90vh;
   overflow: auto;
 }
+
+.finance .recurring-row {
+  background: #d7efdf;
+  color: #101010;
+}
+.finance .recurring-label {
+  background: transparent;
+  color: inherit;
+}
+:root[data-theme="dark"] .finance .recurring-row {
+  background: #243b32;
+  color: #f1f5f9;
+}
