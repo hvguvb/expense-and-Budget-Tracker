@@ -20,6 +20,7 @@
     "mongoose": "^9.13.3",
     "nodemailer": "^10.6.6",
     "pdfkit": "^0.21.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^6.0.3",
+    "@types/swagger-ui-express": "^4.1.8",
     "mongodb-memory-server-core": "^12.0.0",
     "supertest": "^7.1.4",
     "tsx": "^4.20.5"

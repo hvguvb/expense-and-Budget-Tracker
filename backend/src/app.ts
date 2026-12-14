@@ -1,3 +1,4 @@
+import { apiDocs } from "./routes/apiDocs.js";
 import { financeRoutes } from "./routes/finance.js";
 import express from "express";
 import { databaseReady } from "./config/database.js";
@@ -17,6 +18,9 @@ export function createApp(config?: AuthConfig, mailer?: AuthMailer) {
       .set("Cache-Control", "no-store")
       .json({ status: ready ? "ready" : "unavailable" });
   });
+  if (config && config.NODE_ENV === "development")
+    app.use("/api/v1/docs", apiDocs);
+  else app.use("/api/v1/docs", (_req, res) => res.sendStatus(404));
   if (config) app.use("/api/v1/auth", authRoutes(config, mailer));
   if (config) app.use("/api/v1", financeRoutes(config));
   return app;

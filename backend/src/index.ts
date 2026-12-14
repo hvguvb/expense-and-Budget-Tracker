@@ -1,3 +1,4 @@
+import { purgeDueAccounts } from "./services/privacy.js";
 import type { Server } from "node:http";
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
@@ -20,7 +21,8 @@ let receiptTimer: ReturnType<typeof setInterval> | undefined;
 let receiptCleanup: Promise<void> | undefined;
 function runReceiptCleanup() {
   if (receiptCleanup || stopping) return;
-  receiptCleanup = reapReceipts()
+  receiptCleanup = purgeDueAccounts()
+    .then(() => reapReceipts())
     .catch(() => {
       console.error("Receipt cleanup failed");
     })

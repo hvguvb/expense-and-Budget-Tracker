@@ -1,3 +1,4 @@
+import { restoreAccount } from "../services/privacy.js";
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import cookieParser from "cookie-parser";
@@ -71,6 +72,11 @@ export function authRoutes(
     const v = schema.reset.parse(req.body);
     await redeem(v.token, "reset_password", v.password);
     cookies.clear(res);
+    res.sendStatus(204);
+  });
+  router.post("/restore", authLimit, mailLimit, async (req, res) => {
+    const value = schema.credentials.parse(req.body);
+    await restoreAccount(value.email, value.password);
     res.sendStatus(204);
   });
   router.post("/login", authLimit, async (req, res) => {

@@ -25,6 +25,23 @@ const view =
     </>
   ) : isForm(path) ? (
     <AuthForm path={path} token={token} />
+  ) : path === "/account-deleted" ? (
+    <main>
+      <h1>تم طلب حذف الحساب</h1>
+      <p>
+        {new URLSearchParams(location.search).get("recovery") === "1"
+          ? "يمكنك استعادة حسابك خلال ٧ أيام من طلب الحذف باستخدام بريدك وكلمة مرورك. بعد ذلك يُحذف نهائياً."
+          : new URLSearchParams(location.search).get("pending") === "1"
+            ? "تم طلب الحذف الفوري وإنهاء جلساتك. لا يزال حذف بعض البيانات أو المرفقات قيد المعالجة وستُعاد المحاولة تلقائياً."
+            : "تم حذف حسابك نهائياً."}
+      </p>
+      {new URLSearchParams(location.search).get("recovery") === "1" && (
+        <a href="/restore">استعادة الحساب</a>
+      )}
+      <p>
+        <a href="/login">تسجيل الدخول</a>
+      </p>
+    </main>
   ) : path === "/sessions" ? (
     <Sessions />
   ) : (

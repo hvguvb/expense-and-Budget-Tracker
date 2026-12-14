@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { finance, currencies, type Account } from "../finance/data";
 import { friendlyError } from "../../services/auth";
 import "./settings.css";
+import { PrivacySection } from "./PrivacySection";
 import { setPreferences } from "./preferences";
 import { timezone } from "../planning/data";
 import { getThemePreference, setThemePreference } from "../../theme";
@@ -55,7 +56,9 @@ export function SettingsPage({
   accounts,
   settings,
   onSaved,
+  userId,
 }: {
+  userId?: string | undefined;
   accounts: Account[];
   settings: Settings;
   onSaved: (s: Settings) => void;
@@ -296,6 +299,7 @@ export function SettingsPage({
         </details>
         <button disabled={busy}>{busy ? "جارٍ الحفظ…" : "حفظ الإعدادات"}</button>
       </form>
+      {userId && <PrivacySection userId={userId} />}
     </>
   );
 }

@@ -243,15 +243,17 @@ settingsRoutes.post("/notifications/sync", async (req, res) => {
           `${g.name}: ${g.targetDate}`,
         );
   if (events.length)
-    await Notification.bulkWrite(
-      events.map((event) => ({
-        updateOne: {
-          filter: { userId: owner, eventKey: event.eventKey },
-          update: { $setOnInsert: { ...event, userId: owner } },
-          upsert: true,
-        },
-      })),
-      { ordered: false },
+    await write(owner, async (session) =>
+      Notification.bulkWrite(
+        events.map((event) => ({
+          updateOne: {
+            filter: { userId: owner, eventKey: event.eventKey },
+            update: { $setOnInsert: { ...event, userId: owner } },
+            upsert: true,
+          },
+        })),
+        { ordered: false, session },
+      ),
     );
   res.json(await list(owner));
 });

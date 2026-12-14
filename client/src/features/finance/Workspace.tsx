@@ -283,6 +283,7 @@ export function Workspace({ path }: { path: string }) {
               (path === "/settings" ? (
                 settings ? (
                   <SettingsPage
+                    userId={data!.userId}
                     accounts={data!.accounts.items}
                     settings={settings}
                     onSaved={(s) => {

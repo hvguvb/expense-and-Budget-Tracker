@@ -11,6 +11,8 @@ const schema = new Schema(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
+    deletionRequestedAt: { type: Date, default: null },
+    deletionDueAt: { type: Date, default: null },
     financeRevision: { type: Number, default: 0, select: false },
     categoriesInitialized: { type: Boolean, default: false, select: false },
     onboarding: {

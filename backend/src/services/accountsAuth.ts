@@ -78,8 +78,18 @@ export async function sendLink(
 ) {
   const token = await mongoose.connection.transaction(async (txn) => {
     const user = await User.findOne({ email }).session(txn);
-    if (!user || (purpose === "verify_email" && user.emailVerifiedAt))
+    if (
+      !user ||
+      user.deletionRequestedAt ||
+      (purpose === "verify_email" && user.emailVerifiedAt)
+    )
       return null;
+    const active = await User.updateOne(
+      { _id: user._id, deletionRequestedAt: null },
+      { $inc: { financeRevision: 1 } },
+      { session: txn },
+    );
+    if (!active.matchedCount) return null;
     return issue(user.id, purpose, txn);
   });
   if (token) await deliver(cfg, mailer, email, purpose, token);

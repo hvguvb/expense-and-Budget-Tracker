@@ -293,16 +293,21 @@ export async function processRules(userId?: string, now = new Date()) {
         blocked++;
         continue;
       }
-      await RecurringRule.updateOne(
-        {
-          _id: new Types.ObjectId(id),
-          userId: owner,
-          status: "active",
-          nextRunDate: candidate.nextRunDate,
-          __v: candidate.__v,
-        },
-        { $set: { blocked: "تحقق من الحساب والتصنيف لهذه القاعدة." } },
-      );
+      await write(owner, async (tx) =>
+        RecurringRule.updateOne(
+          {
+            _id: new Types.ObjectId(id),
+            userId: owner,
+            status: "active",
+            nextRunDate: candidate.nextRunDate!,
+            __v: candidate.__v,
+          },
+          { $set: { blocked: "تحقق من الحساب والتصنيف لهذه القاعدة." } },
+          { session: tx },
+        ),
+      ).catch((error) => {
+        if (!(error instanceof AuthError && error.status === 404)) throw error;
+      });
       blocked++;
     }
   }

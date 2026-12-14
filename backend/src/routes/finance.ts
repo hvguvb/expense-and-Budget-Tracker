@@ -1,3 +1,7 @@
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { rateLimit } from "express-rate-limit";
+import { exportAccount, requestDeletion } from "../services/privacy.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -68,11 +72,51 @@ export function financeRoutes(cfg: AuthConfig) {
   router.use("/imports", express.json({ limit: "600kb" }));
   router.use(express.json({ limit: "32kb" }));
   router.use(async (req, res, next) => {
-    res.locals.owner = (
-      await authenticate(cfg, req.cookies[cookies.prefix + "access"])
-    ).userId;
+    const identity = await authenticate(
+      cfg,
+      req.cookies[cookies.prefix + "access"],
+    );
+    res.locals.owner = identity.userId;
+    res.locals.sid = identity.sid;
     next();
   });
+  router.get("/account/export", async (_req, res) => {
+    res.set("Content-Disposition", 'attachment; filename="tracker-data.json"');
+    res.type("application/json");
+    await pipeline(
+      Readable.from(exportAccount(res.locals.owner), { objectMode: false }),
+      res,
+    );
+  });
+  router.delete(
+    "/account",
+    rateLimit({
+      windowMs: 15 * 60_000,
+      limit: 12,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+    }),
+    async (req, res) => {
+      const body = z
+        .strictObject({
+          expectedUserId: v.id,
+          password: z.string().min(1).max(128),
+          confirmation: z.literal("حذف حسابي"),
+          recoverable: z.boolean(),
+        })
+        .parse(req.body);
+      if (body.expectedUserId !== res.locals.owner)
+        throw new AuthError(403, "تغيّر الحساب. حدّث الصفحة قبل المحاولة.");
+      const result = await requestDeletion(
+        res.locals.owner,
+        res.locals.sid,
+        body.password,
+        body.recoverable,
+      );
+      cookies.clear(res);
+      res.json(result);
+    },
+  );
   router.use(settingsRoutes);
   router.use(receiptRoutes);
   router.use(phase9Routes);

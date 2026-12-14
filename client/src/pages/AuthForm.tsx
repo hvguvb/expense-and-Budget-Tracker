@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, friendlyError } from "../services/auth";
 const pages = {
+  "/restore": { title: "استعادة الحساب", action: "استعادة الحساب" },
   "/login": { title: "تسجيل الدخول", action: "دخول" },
   "/register": { title: "إنشاء حساب", action: "إنشاء الحساب" },
   "/forgot-password": {
@@ -34,7 +35,10 @@ export function AuthForm({
     [notice, setNotice] = useState("");
   const tokenPage = path === "/verify-email" || path === "/reset-password";
   const passwordPage =
-    path === "/register" || path === "/login" || path === "/reset-password";
+    path === "/register" ||
+    path === "/login" ||
+    path === "/restore" ||
+    path === "/reset-password";
   const missing = tokenPage && !token;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,11 +54,13 @@ export function AuthForm({
         return;
       }
       setNotice(
-        path === "/verify-email"
-          ? "تم تأكيد بريدك الإلكتروني."
-          : path === "/reset-password"
-            ? "تم تغيير كلمة المرور وإنهاء الجلسات السابقة."
-            : "إذا كانت البيانات مؤهلة فستصلك رسالة على بريدك الإلكتروني.",
+        path === "/restore"
+          ? "تمت استعادة الحساب. يمكنك تسجيل الدخول الآن."
+          : path === "/verify-email"
+            ? "تم تأكيد بريدك الإلكتروني."
+            : path === "/reset-password"
+              ? "تم تغيير كلمة المرور وإنهاء الجلسات السابقة."
+              : "إذا كانت البيانات مؤهلة فستصلك رسالة على بريدك الإلكتروني.",
       );
     } catch (e) {
       setError(friendlyError(e));
@@ -68,13 +74,15 @@ export function AuthForm({
       <p className="intro">
         {path === "/login"
           ? "مرحباً بعودتك إلى دفتر الميزانية."
-          : path === "/register"
-            ? "سجّل بياناتك لإنشاء دفترك الخاص."
-            : path === "/forgot-password" || path === "/resend-verification"
-              ? "أدخل البريد الإلكتروني المرتبط بحسابك."
-              : path === "/reset-password"
-                ? "اختر كلمة مرور جديدة لحسابك."
-                : "أكّد عنوان بريدك للمتابعة."}
+          : path === "/restore"
+            ? "أدخل بريدك وكلمة مرورك لاستعادة حساب طُلب حذفه خلال مهلة السبعة أيام."
+            : path === "/register"
+              ? "سجّل بياناتك لإنشاء دفترك الخاص."
+              : path === "/forgot-password" || path === "/resend-verification"
+                ? "أدخل البريد الإلكتروني المرتبط بحسابك."
+                : path === "/reset-password"
+                  ? "اختر كلمة مرور جديدة لحسابك."
+                  : "أكّد عنوان بريدك للمتابعة."}
       </p>
       {missing ? (
         <p role="alert">
@@ -119,12 +127,16 @@ export function AuthForm({
                   dir="ltr"
                   type={showPassword ? "text" : "password"}
                   autoComplete={
-                    path === "/login" ? "current-password" : "new-password"
+                    path === "/login" || path === "/restore"
+                      ? "current-password"
+                      : "new-password"
                   }
-                  minLength={path === "/login" ? 1 : 12}
+                  minLength={path === "/login" || path === "/restore" ? 1 : 12}
                   maxLength={128}
                   aria-describedby={
-                    path === "/login" ? undefined : "password-help"
+                    path === "/login" || path === "/restore"
+                      ? undefined
+                      : "password-help"
                   }
                   required
                 />
@@ -142,7 +154,7 @@ export function AuthForm({
               </div>
             </div>
           )}
-          {passwordPage && path !== "/login" && (
+          {passwordPage && path !== "/login" && path !== "/restore" && (
             <small id="password-help">استخدم ١٢ حرفاً على الأقل.</small>
           )}
           {error && <p role="alert">{error}</p>}
@@ -159,6 +171,7 @@ export function AuthForm({
         {path === "/login" && (
           <>
             <a href="/register">إنشاء حساب</a>
+            <a href="/restore">استعادة حساب محذوف</a>
           </>
         )}
         {["/verify-email", "/login", "/register"].includes(path) && (

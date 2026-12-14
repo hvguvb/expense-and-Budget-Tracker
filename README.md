@@ -368,3 +368,58 @@ To verify with isolated test users, attach, replace, open and remove a receipt f
 Settings are available at `/api/v1/settings`. Email is displayed read-only; changing a verified address requires a separate verification flow. The preferred currency changes display preference only and does not convert existing amounts. The default account must belong to the signed-in user and be active. The week start controls dashboard and report weeks. The budget carry-forward preference supplies the default for a new plan; saved plans retain their own setting.
 
 In-app reminders are generated on `POST /api/v1/notifications/sync` and listed at `GET /api/v1/notifications`. A `PATCH /api/v1/notifications/:id` body of `{ "read": true }` or `{ "read": false }` changes read state. Budget alerts are deduplicated by category, currency, month, and threshold (80% and over 100% separately). Upcoming unpaid debts, active unblocked recurring expenses, and incomplete active savings goals are considered within seven days, using the saved timezone, the optional IANA `timezone` in the sync request, or UTC in that order. Reminder preferences control generation; no email or browser push is sent. All routes require the existing authenticated session, and state-changing requests require CSRF protection.
+
+## Backup and recovery
+
+A personal JSON export is not a database backup: it omits operational records and does not contain receipt files. Keep a matched database dump and receipt archive, plus the application version and configuration needed to run them. Protect both archives as sensitive financial data, encrypt them at rest and in transit, and store them separately from the running system. Preserve secrets such as `AUTH_SECRET` securely; do not put `.env` in the backup archive. Schedule backups, retain multiple dated copies, and regularly test recovery with non-production data.
+
+### Docker Compose backup (PowerShell)
+
+These commands apply to the default local Compose database and receipt volume. They briefly stop the API and web client, including its recurring scheduler, so MongoDB and receipt files cannot change between the two copies. Ensure no other writers access the database or receipt volume. Start MongoDB first and wait for it to become healthy. Choose a new, private directory outside the project for each backup. The `mongodump` archive includes collections and indexes for `expense_tracker`.
+
+```powershell
+$PSNativeCommandUseErrorActionPreference = $true
+$trackerBackup = 'C:\tracker-backups\2026-12-15'
+New-Item -ItemType Directory -Path $trackerBackup -ErrorAction Stop | Out-Null
+$trackerBackup = (Resolve-Path -LiteralPath $trackerBackup).Path
+docker compose stop web api
+docker compose exec -T mongo mongodump --db expense_tracker --archive=/tmp/tracker-backup.archive
+docker compose cp mongo:/tmp/tracker-backup.archive "$trackerBackup\database.archive"
+docker compose exec -T mongo rm /tmp/tracker-backup.archive
+docker compose run --rm --no-deps -v "${trackerBackup}:/backup" api tar -C /app/receipt-data -cf /backup/receipts.tar .
+docker compose up -d api web
+```
+
+Check every command succeeds before proceeding. If a backup fails, restart the stopped services with `docker compose up -d api web`, discard the incomplete pair, and repeat from a new empty directory. MongoDB must remain running while dumping. If external writers cannot be stopped, this procedure cannot guarantee a consistent pair; use a coordinated snapshot and a receipt versioning strategy instead.
+
+### Practice restore into a separate Compose project
+
+The following restores into **new, empty volumes** belonging to the `tracker-restore` project. Never substitute the live Compose project name or add `--drop` against a live database. Run from the project directory with a test backup and Docker running. Use a project name that has never been used; inspect `docker volume ls` first. The target API is deliberately not started, so the live ports and scheduler are untouched.
+
+```powershell
+$PSNativeCommandUseErrorActionPreference = $true
+$trackerBackup = (Resolve-Path -LiteralPath 'C:\tracker-backups\test-copy').Path
+docker compose -p tracker-restore up -d --wait mongo
+docker compose -p tracker-restore build api
+docker compose -p tracker-restore ps
+docker compose -p tracker-restore cp "$trackerBackup\database.archive" mongo:/tmp/tracker-backup.archive
+docker compose -p tracker-restore exec -T mongo mongorestore --archive=/tmp/tracker-backup.archive --nsInclude='expense_tracker.*'
+docker compose -p tracker-restore exec -T mongo rm /tmp/tracker-backup.archive
+docker compose -p tracker-restore run --rm --no-deps -v "${trackerBackup}:/backup:ro" api tar -C /app/receipt-data -xf /backup/receipts.tar
+docker compose -p tracker-restore exec -T mongo mongosh expense_tracker --quiet --eval 'db.getCollectionNames()'
+docker compose -p tracker-restore run --rm --no-deps api sh -c 'find /app/receipt-data -type f | wc -l'
+```
+
+Compare collection counts, representative records, indexes and receipt files with the source test data; verify receipt contents and application behavior in an isolated environment before treating the backup as usable. The archive and target volumes contain private data. Remove the temporary project only after verifying its exact name and that its volumes contain no needed data; `docker compose -p tracker-restore down -v` deletes those target volumes. Production recovery requires a planned outage and a verified, matched pair; do not overwrite the only copy of a database or receipt store.
+
+### Atlas
+
+For Atlas, choose and verify a backup strategy available on the cluster tier, retention and recovery window. [Atlas backup and restore documentation](https://www.mongodb.com/docs/atlas/backup-restore-cluster/) describes snapshots, restore targets and tier limitations. Restore a snapshot to a separate test cluster and validate it before using it for disaster recovery. Alternatively, install [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/installation/) and use `mongodump` and `mongorestore` with the appropriate access controls and a distinct test destination. Do not expose credentials in shell history or command arguments. Stop all writers for a paired database and receipt backup, including every API scheduler instance. Atlas snapshots do not include the separate receipt storage: preserve a matching copy independently. A snapshot taken while receipt writes continue is not by itself a consistent paired backup.
+
+### Investigating slow queries
+
+On a non-production copy, run the relevant read query with `explain("executionStats")` in `mongosh`. Compare `totalDocsExamined`, `totalKeysExamined`, `nReturned`, execution time and the winning plan; a large examined-to-returned ratio or collection scan can indicate a missing or unsuitable index. Check existing indexes first with `db.<collection>.getIndexes()` and test a candidate against representative data. Avoid logging personal records, and assess write and storage costs before adding indexes. Production profiling can expose query data and add overhead, so follow the database operator's procedures.
+
+### Development API reference
+
+When NODE_ENV is development, open http://localhost:3000/api/v1/docs/ for the Swagger UI, or http://localhost:3000/api/v1/docs/openapi.json for its OpenAPI document. These routes return 404 in test and production. The document inventories the routes and uses the server validators for many request schemas; response schemas and some endpoint details are incomplete. Use the route descriptions above and server validators when integrating. Sign in with the same browser origin and obtain a CSRF token before trying writes; secure cookies require localhost or HTTPS. The reference does not contain application secrets.

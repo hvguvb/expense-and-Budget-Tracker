@@ -21,7 +21,7 @@ export async function write<T>(
   return mongoose.connection.transaction(async (tx) => {
     // Serialize reference checks with edits, archiving and deletion for this owner.
     const user = await User.updateOne(
-      { _id: userId },
+      { _id: userId, deletionRequestedAt: null },
       { $inc: { financeRevision: 1 } },
       { session: tx },
     );

@@ -309,3 +309,23 @@
   small {
   color: #151821;
 }
+.privacy-section {
+  max-width: 760px;
+  margin-top: 32px;
+  padding: 20px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+}
+.privacy-section form {
+  display: grid;
+  gap: 14px;
+}
+.privacy-section ul {
+  padding-inline-start: 24px;
+}
+.privacy-section li {
+  margin-block: 8px;
+}
+.privacy-section input:not([type="checkbox"]) {
+  width: 100%;
+}

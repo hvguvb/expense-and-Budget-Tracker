@@ -50,6 +50,7 @@ export async function login(
       {
         _id: user._id,
         passwordHash,
+        deletionRequestedAt: null,
         $or: [{ lockUntil: null }, { lockUntil: { $lte: new Date() } }],
       },
       [
@@ -77,7 +78,7 @@ export async function login(
     );
     throw loginError();
   }
-  if (!user.emailVerifiedAt) throw loginError();
+  if (!user.emailVerifiedAt || user.deletionRequestedAt) throw loginError();
   const id = new Types.ObjectId();
   const pair = await tokens(
     cfg,
@@ -90,6 +91,7 @@ export async function login(
       {
         _id: user._id,
         passwordHash,
+        deletionRequestedAt: null,
         $or: [{ lockUntil: null }, { lockUntil: { $lte: new Date() } }],
       },
       { $set: { lockUntil: null, failedLogins: 0 }, $inc: { __v: 1 } },
