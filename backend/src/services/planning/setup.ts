@@ -112,7 +112,10 @@ export function setup(userId: string, input: Setup, key: string) {
         amount,
         source: income.source,
       }).save({ session });
-      if (income.source === "salary") user.monthlySalary = amount;
+      if (income.source === "salary") {
+        user.monthlySalary = amount;
+        user.monthlySalaryCurrency = currency;
+      }
     }
     if (items)
       await storePlan(
@@ -129,6 +132,8 @@ export function setup(userId: string, input: Setup, key: string) {
         session,
       );
     user.onboarding = "completed";
+    if (!user.monthlySalaryCurrency)
+      user.monthlySalaryCurrency = user.preferredCurrency;
     user.preferredCurrency = currency;
     user.setupKey = key;
     user.setupHash = hash;

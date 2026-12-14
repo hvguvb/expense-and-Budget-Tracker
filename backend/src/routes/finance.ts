@@ -33,6 +33,7 @@ import {
 } from "../services/finance/entries.js";
 import { history } from "../services/finance/history.js";
 import * as v from "../validators/finance.js";
+import { settingsRoutes } from "./settings.js";
 import { receiptRoutes } from "./receipts.js";
 import { phase9Routes } from "./phase9.js";
 import { planningRoutes } from "./planning.js";
@@ -58,7 +59,7 @@ export function financeRoutes(cfg: AuthConfig) {
     cors({
       origin: cfg.CLIENT_URL,
       credentials: true,
-      methods: ["GET", "POST", "PUT", "DELETE"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
       allowedHeaders: ["Content-Type", "X-CSRF-Token", "Idempotency-Key"],
     }),
     cookieParser(),
@@ -72,6 +73,7 @@ export function financeRoutes(cfg: AuthConfig) {
     ).userId;
     next();
   });
+  router.use(settingsRoutes);
   router.use(receiptRoutes);
   router.use(phase9Routes);
   router.use(planningRoutes);

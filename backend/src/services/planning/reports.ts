@@ -1,3 +1,4 @@
+import { User } from "../../models/user.js";
 import mongoose from "mongoose";
 import type { z } from "zod";
 import { Account, Ledger } from "../../models/finance.js";
@@ -28,6 +29,8 @@ export async function reports(
   query: z.infer<typeof reportPeriod>,
 ) {
   const { from, to, currency } = query;
+  const user = await User.findById(userId).select("firstDayOfWeek").lean();
+  const weekEndDay = ((user?.firstDayOfWeek ?? 6) + 6) % 7;
   const start = timeOf(from),
     end = timeOf(to);
   const days = Math.round((end - start) / dayMs) + 1;
@@ -183,7 +186,10 @@ export async function reports(
       let cursor = start;
       while (cursor <= end) {
         const weekday = new Date(cursor).getUTCDay();
-        const weekEnd = Math.min(end, cursor + ((5 - weekday + 7) % 7) * dayMs);
+        const weekEnd = Math.min(
+          end,
+          cursor + ((weekEndDay - weekday + 7) % 7) * dayMs,
+        );
         let amount = 0n;
         const byCategory = new Map<string, bigint>();
         for (let d = cursor; d <= weekEnd; d += dayMs) {

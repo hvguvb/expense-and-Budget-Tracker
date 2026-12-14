@@ -1,3 +1,4 @@
+import { preferredTimezone } from "../settings/preferences";
 import { api, ApiError } from "../../services/auth";
 export const currencies = ["SYP", "USD", "EUR", "TRY", "SAR", "AED"];
 export const accountTypes = {
@@ -107,6 +108,16 @@ export async function finance<T = unknown>(
 }
 export function day() {
   const d = new Date();
+  if (preferredTimezone) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: preferredTimezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(d);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  }
   return [
     d.getFullYear(),
     String(d.getMonth() + 1).padStart(2, "0"),

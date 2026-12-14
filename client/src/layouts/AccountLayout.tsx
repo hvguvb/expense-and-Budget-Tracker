@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import ledger from "../assets/ledger.jpg";
+import { ThemeToggle } from "../theme";
 export function AccountLayout({
   children,
   path,
@@ -16,6 +17,7 @@ export function AccountLayout({
           <span>دفتر الميزانية</span>
         </a>
         <div className="header-action">
+          <ThemeToggle />
           {login && <span>جديد هنا؟</span>}
           <a href={login ? "/register" : "/"}>
             {login ? "إنشاء حساب" : "الرئيسية"}

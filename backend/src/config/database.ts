@@ -1,3 +1,4 @@
+import { Notification } from "../models/notification.js";
 import { ImportRequest } from "../models/imports.js";
 import { Account, Ledger, CreationRequest } from "../models/finance.js";
 import { Budget, BudgetPlan } from "../models/budget.js";
@@ -30,6 +31,7 @@ export async function connectDatabase(uri: string) {
     // Wait for unique and TTL indexes before accepting requests. Never drop existing indexes.
     await Promise.all([
       User.createIndexes(),
+      Notification.createIndexes(),
       Account.createIndexes(),
       Ledger.createIndexes(),
       Budget.createIndexes(),

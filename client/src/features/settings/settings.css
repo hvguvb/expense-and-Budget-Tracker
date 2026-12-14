@@ -1,0 +1,294 @@
+.settings-form {
+  max-width: 760px;
+}
+.settings-form fieldset {
+  display: grid;
+  gap: 14px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  padding: 20px;
+}
+.settings-form legend {
+  font-weight: 900;
+  padding-inline: 8px;
+}
+.settings-form small {
+  margin: 0;
+}
+.settings-form .check {
+  gap: 10px;
+}
+.notification-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.notification-list span {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.header-links a {
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.finance :is(input, select, textarea):focus-visible {
+  outline: 3px solid #3878da;
+  outline-offset: 3px;
+}
+.offline-notice {
+  background: #fff1d3;
+  color: #713305;
+  padding: 12px;
+  border: 2px solid #aa5317;
+}
+
+/* Dark surfaces share the same palette across the workspace and account pages. */
+:root[data-theme="dark"] {
+  --ink: #f1f5f9;
+  --paper: #151821;
+  --white: #222631;
+  --blue: #7da6fa;
+  --sun: #e9c46a;
+  --muted: #a5adbc;
+  --line: #414858;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] :is(.planning, .setup) {
+  --muted: #a5adbc;
+  --line: #414858;
+}
+:root[data-theme="dark"] :is(.intro, small, .paper footer, .cover p) {
+  color: #a5adbc;
+}
+:root[data-theme="dark"] a:hover {
+  color: #7da6fa;
+}
+:root[data-theme="dark"] :is(button, .balance-panel, .totals) {
+  color: #151821;
+}
+:root[data-theme="dark"] button:disabled {
+  background: #414858;
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] :is(.visibility, .finance .quiet) {
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] :is(.ledger-nav, .cover) {
+  background: #222631;
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] .ledger-nav a[aria-current="page"] {
+  color: #151821;
+}
+:root[data-theme="dark"] :is(.account-links, .finance th, .finance td) {
+  border-color: #414858;
+}
+:root[data-theme="dark"] .finance th {
+  background: #222631;
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] .table-wrap {
+  background: #222631;
+}
+:root[data-theme="dark"]
+  :is(.message, [role="alert"], .offline-notice, .warning) {
+  background: #222631;
+  color: #f29b9b;
+  border-color: #f29b9b;
+}
+:root[data-theme="dark"] .finance [role="status"] {
+  border-color: #86d6ac;
+}
+:root[data-theme="dark"]
+  :is(
+    .budget-panel .pair > a,
+    .planning > a,
+    .empty-period a,
+    .finance .text-action
+  ) {
+  color: #7da6fa;
+}
+:root[data-theme="dark"] .income-panel .big-money {
+  color: #86d6ac;
+}
+:root[data-theme="dark"]
+  :is(
+    .metrics > div:last-child,
+    .finance .currency-card[aria-pressed="true"],
+    .balance-panel button
+  ) {
+  background: #e9c46a;
+  color: #151821;
+}
+:root[data-theme="dark"]
+  :is(.metrics > div:last-child, .finance .currency-card[aria-pressed="true"])
+  :is(small, span, p) {
+  color: #151821;
+}
+:root[data-theme="dark"] :is(.gauge, .plan-loading) {
+  background: #414858;
+}
+:root[data-theme="dark"] .setup-layout {
+  background: radial-gradient(#414858 1px, transparent 1px) 0 0 / 18px 18px;
+}
+:root[data-theme="dark"] :is(.reports, .financial-goals, .recurring) {
+  color: #f1f5f9;
+}
+:root[data-theme="dark"]
+  :is(
+    .report-controls,
+    .report-panel,
+    .report-stats article,
+    .goal-intro,
+    .goal-empty,
+    .goal-card,
+    .recurring-intro,
+    .recurring-card,
+    .recurring-empty
+  ) {
+  background: #222631;
+  color: #f1f5f9;
+  border: 2px solid #414858;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #414858;
+}
+:root[data-theme="dark"] :is(.report-controls input, .report-controls select) {
+  background: #151821;
+  color: #f1f5f9;
+}
+:root[data-theme="dark"]
+  :is(
+    .report-eyebrow,
+    .report-period,
+    .goal-eyebrow,
+    .recurring-eyebrow,
+    .report-row-heading a,
+    .report-details summary,
+    .report-extra summary
+  ) {
+  color: #7da6fa;
+}
+:root[data-theme="dark"]
+  :is(
+    .reports .page-title p:last-child,
+    .report-controls label,
+    .report-stats h2,
+    .report-stats small,
+    .report-chart-head p,
+    .report-legend,
+    .report-row-values,
+    .report-scale,
+    .report-axis,
+    .report-date-axis,
+    .report-table-wrap caption,
+    .report-comparison div,
+    .report-extra-stats p,
+    .goal-title p:last-child,
+    .goal-progress,
+    .goal-meta > span,
+    .goal-history small,
+    .recurring-title p:last-child,
+    .recurring-intro p,
+    .recurring-empty p,
+    .recurring-card-top,
+    .recurring-meta span,
+    .upcoming small,
+    .upcoming-empty
+  ) {
+  color: #a5adbc;
+}
+:root[data-theme="dark"]
+  :is(
+    .goal-meta strong,
+    .recurring-meta strong,
+    .report-row-heading b,
+    .report-comparison strong,
+    .report-extra-stats strong
+  ) {
+  color: #f1f5f9;
+}
+:root[data-theme="dark"]
+  :is(
+    .goal-meta,
+    .recurring-meta,
+    .report-scale,
+    .report-details,
+    .report-table-wrap th,
+    .report-table-wrap td
+  ) {
+  border-color: #414858;
+}
+:root[data-theme="dark"]
+  :is(
+    .goal-hint,
+    .goal-history li,
+    .savings-insight li,
+    .recurring-form-note,
+    .upcoming li,
+    .report-unit,
+    .report-point-detail,
+    .report-empty,
+    .report-comparison div,
+    .report-extra-stats p
+  ) {
+  background: #151821;
+  color: #f1f5f9;
+  border-radius: 0;
+}
+:root[data-theme="dark"] :is(.goal-state, .recurring-status) {
+  background: #151821;
+  color: #86d6ac;
+}
+:root[data-theme="dark"]
+  :is(.goal-state.overdue, .recurring-status.paused, .recurring-blocked) {
+  background: #151821;
+  color: #e9c46a;
+}
+:root[data-theme="dark"]
+  :is(.recurring-status.cancelled, .recurring-status.completed) {
+  color: #a5adbc;
+}
+:root[data-theme="dark"] .goal-card progress {
+  accent-color: #86d6ac;
+}
+:root[data-theme="dark"] .report-track {
+  background: #414858;
+}
+:root[data-theme="dark"]
+  :is(.report-legend i, .report-line polyline, .report-line circle) {
+  stroke: #86d6ac;
+}
+:root[data-theme="dark"] .report-legend i {
+  background: #86d6ac;
+}
+:root[data-theme="dark"]
+  :is(.report-legend .expense-key, .report-track .secondary) {
+  background: #e9c46a;
+}
+:root[data-theme="dark"] .report-line line {
+  stroke: #414858;
+}
+:root[data-theme="dark"] .report-line circle {
+  fill: #86d6ac;
+}
+
+:root[data-theme="dark"] .planning .balance-panel .money small,
+:root[data-theme="dark"] .planning .metrics > div:last-child h3 {
+  color: #151821;
+}

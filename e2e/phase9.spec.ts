@@ -26,10 +26,6 @@ test("Phase 9 import, receipt and exports on desktop and mobile", async ({
   const receiptDir = await mkdtemp(join(tmpdir(), "tracker-e2e-receipts-"));
   const previousReceiptDir = process.env.RECEIPTS_DIR;
   process.env.RECEIPTS_DIR = receiptDir;
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
-    "base64",
-  );
   const shell = express(),
     server = createServer(shell),
     links = new Map<string, string>();

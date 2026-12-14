@@ -1,3 +1,4 @@
+import { carryForwardDefault } from "../settings/preferences";
 import { useState } from "react";
 import { Modal } from "../finance/Common";
 import { finance, type Actions } from "../finance/data";
@@ -20,7 +21,9 @@ export function BudgetEditor({
 }: Actions & { report: Summary; close: () => void }) {
   const { currency, month, budget } = report;
   const [mode, setMode] = useState<Mode>(budget.mode);
-  const [carry, setCarry] = useState(budget.carryForward);
+  const [carry, setCarry] = useState(
+    budget.revision ? budget.carryForward : carryForwardDefault,
+  );
   const [categories] = useState(() => expenseCategories(data.categories));
   const [revision] = useState(budget.revision);
   const [draft, setDraft] = useState(() => initialDraft(categories, budget));

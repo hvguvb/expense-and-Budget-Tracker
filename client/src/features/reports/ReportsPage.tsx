@@ -1,3 +1,4 @@
+import { firstDayOfWeek } from "../settings/preferences";
 import { downloadFinance } from "../../services/auth";
 import { useEffect, useState } from "react";
 import { friendlyError } from "../../services/auth";
@@ -61,7 +62,8 @@ function formatAmount(value: string) {
 }
 type Range = "daily" | "weekly" | "monthly" | "yearly" | "custom";
 function dates(range: Range) {
-  const now = new Date(),
+  const [year, month, date] = day().split("-").map(Number);
+  const now = new Date(year!, month! - 1, date!),
     end =
       range === "monthly"
         ? [
@@ -74,7 +76,9 @@ function dates(range: Range) {
         : day(),
     start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (range === "weekly")
-    start.setDate(start.getDate() - ((start.getDay() + 1) % 7));
+    start.setDate(
+      start.getDate() - ((start.getDay() - firstDayOfWeek + 7) % 7),
+    );
   if (range === "monthly") start.setDate(1);
   if (range === "yearly") {
     start.setMonth(0);

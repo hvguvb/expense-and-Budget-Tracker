@@ -1,3 +1,4 @@
+import { User } from "../../models/user.js";
 import mongoose from "mongoose";
 import type { z } from "zod";
 import { Category } from "../../models/category.js";
@@ -10,9 +11,16 @@ import { progress } from "./progress.js";
 import { summarize } from "./totals.js";
 import { currencyBalances } from "./currencies.js";
 
-export function dashboard(userId: string, query: z.infer<typeof period>) {
+export async function dashboard(userId: string, query: z.infer<typeof period>) {
   const { currency, month, timezone } = query;
-  const window = monthWindow(month, todayIn(timezone));
+  const user = await User.findById(userId)
+    .select("firstDayOfWeek budgetPreferences")
+    .lean();
+  const window = monthWindow(
+    month,
+    todayIn(timezone),
+    user?.firstDayOfWeek ?? 6,
+  );
   const money = (n: bigint) => formatMinorUnits(n, currency);
   return mongoose.connection.transaction(
     async (session) => {
@@ -26,6 +34,8 @@ export function dashboard(userId: string, query: z.infer<typeof period>) {
         session,
       );
       const budget = progress(current, prior, totals, window, currency);
+      if (!current)
+        budget.carryForward = user?.budgetPreferences?.carryForward ?? false;
       const cats = await Category.find({ userId, type: "expense" })
         .select("nameArabic")
         .session(session)

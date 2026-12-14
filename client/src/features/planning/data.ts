@@ -1,5 +1,7 @@
+import { preferredTimezone } from "../settings/preferences";
 import { day, type Category } from "../finance/data";
-export const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const timezone = () =>
+  preferredTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const currentMonth = () => day().slice(0, 7);
 export type Mode = "percentage" | "fixed";
 export interface Allocation {

@@ -740,3 +740,16 @@ it("matches ledger and dashboard totals across month boundaries, categories, bud
     "2024-02-29",
   ]);
 });
+
+it("preserves the original currency of a legacy salary when onboarding changes preference", async () => {
+  const a = await actor();
+  await User.updateOne(
+    { _id: a.user._id },
+    { $set: { monthlySalary: 500n }, $unset: { monthlySalaryCurrency: 1 } },
+  );
+  await a.req("post", "/onboarding").send({ currency: "USD" }).expect(204);
+  const user = await User.findById(a.user._id);
+  expect(user?.preferredCurrency).toBe("USD");
+  expect(user?.monthlySalary).toBe(500n);
+  expect(user?.monthlySalaryCurrency).toBe("SYP");
+});

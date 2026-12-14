@@ -1,3 +1,4 @@
+import { registerServiceWorker } from "./pwa";
 import { Workspace, isFinance } from "./features/finance/Workspace";
 import { createRoot } from "react-dom/client";
 import { ServiceStatus } from "./pages/ServiceStatus";
@@ -5,6 +6,9 @@ import { AuthForm, isForm } from "./pages/AuthForm";
 import { Sessions } from "./pages/Sessions";
 import { AccountLayout } from "./layouts/AccountLayout";
 import "./style.css";
+import { initializeTheme } from "./theme";
+initializeTheme();
+registerServiceWorker();
 const path = location.pathname;
 const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 if (token && ["/verify-email", "/reset-password"].includes(path))

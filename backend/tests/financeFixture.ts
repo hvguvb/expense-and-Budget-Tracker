@@ -36,7 +36,10 @@ export async function actor() {
     (csrf.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0] +
     "; tracker-access=" +
     token;
-  function req(method: "get" | "post" | "put" | "delete", path: string) {
+  function req(
+    method: "get" | "post" | "put" | "patch" | "delete",
+    path: string,
+  ) {
     const client = request(app);
     return client[method]("/api/v1" + path)
       .set("Cookie", cookie)

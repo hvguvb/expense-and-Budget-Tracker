@@ -43,6 +43,8 @@ services:
     ports: ["127.0.0.1:5173:5173"]
     volumes:
       - ./client/src:/app/client/src:ro
+      - ./client/public:/app/client/public:ro
+      - ./client/index.html:/app/client/index.html:ro
     depends_on: [api]
 volumes:
   mongo-data:

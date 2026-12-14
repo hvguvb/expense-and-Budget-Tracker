@@ -30,6 +30,26 @@ const schema = new Schema(
       default: "SYP",
       required: true,
     },
+    firstDayOfWeek: { type: Number, default: 6, min: 0, max: 6 },
+    theme: {
+      type: String,
+      enum: ["light", "dark", "system"],
+      default: "system",
+    },
+    timezone: { type: String, default: null },
+    defaultAccountId: { type: Schema.Types.ObjectId, default: null },
+    notificationPreferences: {
+      budget: { type: Boolean, default: true },
+      debt: { type: Boolean, default: true },
+      recurring: { type: Boolean, default: true },
+      savings: { type: Boolean, default: true },
+    },
+    budgetPreferences: { carryForward: { type: Boolean, default: false } },
+    monthlySalaryCurrency: {
+      type: String,
+      enum: supportedCurrencies,
+      default: null,
+    },
     monthlySalary: {
       type: Schema.Types.BigInt,
       default: 0n,
@@ -49,6 +69,8 @@ const schema = new Schema(
         preferredCurrency: ret.preferredCurrency,
         onboarding: ret.onboarding,
         monthlySalaryMinor: String(ret.monthlySalary),
+        monthlySalaryCurrency:
+          ret.monthlySalaryCurrency ?? ret.preferredCurrency,
         emailVerified: Boolean(ret.emailVerifiedAt),
       }),
     },

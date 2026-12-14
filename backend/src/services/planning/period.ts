@@ -8,7 +8,7 @@ export function todayIn(timeZone: string, now = new Date()) {
     day: "2-digit",
   }).format(now);
 }
-export function monthWindow(month: string, today: string) {
+export function monthWindow(month: string, today: string, firstDayOfWeek = 6) {
   if (month > today.slice(0, 7))
     throw invalid("اختر الشهر الحالي أو شهراً سابقاً.");
   const first = month + "-01";
@@ -24,7 +24,9 @@ export function monthWindow(month: string, today: string) {
   const end = current ? today : month + "-" + days;
   const elapsed = Number(end.slice(-2));
   const week = new Date(end + "T00:00:00Z");
-  week.setUTCDate(week.getUTCDate() - ((week.getUTCDay() + 1) % 7));
+  week.setUTCDate(
+    week.getUTCDate() - ((week.getUTCDay() - firstDayOfWeek + 7) % 7),
+  );
   const comparisonEnd =
     current && elapsed < Number(previousLast.slice(-2))
       ? previous + "-" + end.slice(-2)
