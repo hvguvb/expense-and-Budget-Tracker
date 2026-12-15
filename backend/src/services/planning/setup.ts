@@ -3,6 +3,8 @@ import type { ClientSession } from "mongoose";
 import { User } from "../../models/user.js";
 import { Category } from "../../models/category.js";
 import { Account, Income, Expense, Ledger } from "../../models/finance.js";
+import { ReceiptCleanup } from "../../models/receiptCleanup.js";
+import { safeReceiptKey } from "../finance/receiptFiles.js";
 import { invalid, minor, missing, stale, write } from "../finance/common.js";
 import { opening } from "../finance/accounts.js";
 import { storePlan } from "./plans.js";
@@ -191,8 +193,25 @@ export function startDemo(
     );
   });
 }
-export function removeDemo(userId: string) {
-  return write(userId, async (session) => {
+export async function removeDemo(userId: string) {
+  await write(userId, async (session) => {
+    const rows = await Ledger.find({
+      userId,
+      isDemo: true,
+      receipt: { $ne: null },
+    })
+      .select("receipt.key")
+      .session(session)
+      .lean();
+    for (const row of rows) {
+      const key = row.receipt?.key;
+      if (key && safeReceiptKey.test(key))
+        await ReceiptCleanup.updateOne(
+          { _id: key },
+          { $setOnInsert: { _id: key } },
+          { upsert: true, session },
+        );
+    }
     await Ledger.deleteMany({ userId, isDemo: true }, { session });
   });
 }

@@ -25,6 +25,8 @@ test("Phase 9 import, receipt and exports on desktop and mobile", async ({
   });
   const receiptDir = await mkdtemp(join(tmpdir(), "tracker-e2e-receipts-"));
   const previousReceiptDir = process.env.RECEIPTS_DIR;
+  const previousStorage = process.env.RECEIPT_STORAGE;
+  process.env.RECEIPT_STORAGE = "disk";
   process.env.RECEIPTS_DIR = receiptDir;
   const shell = express(),
     server = createServer(shell),
@@ -168,6 +170,8 @@ test("Phase 9 import, receipt and exports on desktop and mobile", async ({
     } finally {
       if (previousReceiptDir === undefined) delete process.env.RECEIPTS_DIR;
       else process.env.RECEIPTS_DIR = previousReceiptDir;
+      if (previousStorage === undefined) delete process.env.RECEIPT_STORAGE;
+      else process.env.RECEIPT_STORAGE = previousStorage;
       await rm(receiptDir, { recursive: true, force: true });
       expect(process.env.RECEIPTS_DIR).toBe(previousReceiptDir);
       await expect(access(receiptDir)).rejects.toThrow();

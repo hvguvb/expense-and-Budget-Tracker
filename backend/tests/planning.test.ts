@@ -11,6 +11,8 @@ import mongoose from "mongoose";
 import { User } from "../src/models/user.js";
 import { Budget } from "../src/models/budget.js";
 import { Category } from "../src/models/category.js";
+import { Ledger } from "../src/models/finance.js";
+import { ReceiptCleanup } from "../src/models/receiptCleanup.js";
 
 let db: MongoMemoryReplSet;
 beforeAll(async () => {
@@ -382,7 +384,22 @@ it("allows skipping setup and removes only this user's explicitly requested demo
   expect(row.isDemo).toBe(true);
   await a.req("post", "/transactions/" + row.id + "/duplicate").expect(201);
   await expense(a, "8");
+  const key = randomUUID();
+  await Ledger.updateOne(
+    { userId: a.user.id, isDemo: true, type: "expense" },
+    {
+      $set: {
+        receipt: {
+          key,
+          filename: "receipt.pdf",
+          mime: "application/pdf",
+          size: 100,
+        },
+      },
+    },
+  );
   await a.req("delete", "/demo").expect(204);
+  expect(await ReceiptCleanup.exists({ _id: key })).toBeTruthy();
   expect((await a.req("get", "/transactions")).body.totalItems).toBe(1);
   expect((await b.req("get", "/transactions")).body.totalItems).toBe(4);
 });

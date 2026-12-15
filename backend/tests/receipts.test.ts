@@ -7,7 +7,9 @@ import { connectDatabase, disconnectDatabase } from "../src/config/database.js";
 import { actor } from "./financeFixture.js";
 let db: MongoMemoryReplSet;
 let dir: string;
+const oldStorage = process.env.RECEIPT_STORAGE;
 beforeAll(async () => {
+  process.env.RECEIPT_STORAGE = "disk";
   dir = await mkdtemp(path.join(os.tmpdir(), "tracker-receipts-"));
   process.env.RECEIPTS_DIR = dir;
   db = await MongoMemoryReplSet.create({
@@ -21,6 +23,8 @@ afterAll(async () => {
   await db?.stop();
   await rm(dir, { recursive: true, force: true });
   delete process.env.RECEIPTS_DIR;
+  if (oldStorage === undefined) delete process.env.RECEIPT_STORAGE;
+  else process.env.RECEIPT_STORAGE = oldStorage;
 });
 it("validates files and protects receipt lifecycle with ownership and revisions", async () => {
   const a = await actor(),

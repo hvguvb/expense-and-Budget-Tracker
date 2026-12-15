@@ -5,7 +5,6 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 import { ZodError } from "zod";
-import { randomUUID } from "node:crypto";
 import type { AuthConfig } from "../config/auth.js";
 import { createMailer, type AuthMailer } from "../services/authEmail.js";
 import { register, sendLink, redeem } from "../services/accountsAuth.js";
@@ -34,7 +33,7 @@ export function authRoutes(
   const router = express.Router();
   const cookies = browserCookies(cfg);
   router.use((_req, res, next) => {
-    res.set({ "Cache-Control": "no-store", "X-Request-ID": randomUUID() });
+    res.set("Cache-Control", "no-store");
     next();
   });
   router.use(

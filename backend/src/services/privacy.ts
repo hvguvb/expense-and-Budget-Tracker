@@ -1,6 +1,5 @@
-import mongoose, { Schema, model } from "mongoose";
-import { unlink, readFile } from "node:fs/promises";
-import path from "node:path";
+import mongoose from "mongoose";
+import { ReceiptCleanup as Cleanup } from "../models/receiptCleanup.js";
 import { User } from "../models/user.js";
 import { Session } from "../models/session.js";
 import { ActionToken } from "../models/actionToken.js";
@@ -21,15 +20,14 @@ import {
 } from "../models/recurring.js";
 import { ImportRequest } from "../models/imports.js";
 import { Notification } from "../models/notification.js";
-import { receiptFolder, safeReceiptKey } from "./finance/receiptFiles.js";
+import {
+  readReceipt,
+  deleteReceipt,
+  safeReceiptKey,
+} from "./finance/receiptFiles.js";
 import { matchesPassword } from "../utils/authCrypto.js";
 import { AuthError } from "../utils/authError.js";
 
-const cleanupSchema = new Schema(
-  { _id: { type: String, required: true } },
-  { timestamps: true },
-);
-const Cleanup = model("PrivacyReceiptCleanup", cleanupSchema);
 const owned = {
   accounts: Account,
   transactions: Ledger,
@@ -99,13 +97,7 @@ export async function* exportAccount(owner: string) {
         };
         let contentBase64: string | null = null;
         if (safeReceiptKey.test(key)) {
-          try {
-            contentBase64 = (
-              await readFile(path.join(receiptFolder(), key))
-            ).toString("base64");
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-          }
+          contentBase64 = (await readReceipt(key))?.toString("base64") ?? null;
         }
         row.receipt = {
           ...metadata,
@@ -313,12 +305,10 @@ export async function retryReceiptCleanup() {
   for (const item of await Cleanup.find().lean()) {
     if (!safeReceiptKey.test(item._id)) continue;
     try {
-      await unlink(path.join(receiptFolder(), item._id));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-        console.error("Privacy receipt cleanup failed; will retry");
-        continue;
-      }
+      await deleteReceipt(item._id);
+    } catch {
+      console.error("Privacy receipt cleanup failed; will retry");
+      continue;
     }
     await Cleanup.deleteOne({ _id: item._id });
   }

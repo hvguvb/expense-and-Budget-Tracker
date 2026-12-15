@@ -11,6 +11,9 @@ export function authConfig(env: NodeJS.ProcessEnv) {
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
     SMTP_FROM: z.email().optional(),
+    MAIL_PROVIDER: z.enum(["smtp", "brevo"]).default("smtp"),
+    BREVO_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM: z.email().optional(),
   });
   const parsed = schema.safeParse(env);
   if (!parsed.success)
@@ -22,13 +25,12 @@ export function authConfig(env: NodeJS.ProcessEnv) {
   if (
     cfg.NODE_ENV === "production" &&
     (!cfg.CLIENT_URL.startsWith("https://") ||
-      !cfg.SMTP_HOST ||
-      !cfg.SMTP_FROM ||
-      !cfg.SMTP_USER ||
-      !cfg.SMTP_PASS)
+      (cfg.MAIL_PROVIDER === "smtp"
+        ? !cfg.SMTP_HOST || !cfg.SMTP_FROM || !cfg.SMTP_USER || !cfg.SMTP_PASS
+        : !cfg.BREVO_API_KEY || !cfg.MAIL_FROM))
   )
     throw new Error(
-      "Production requires HTTPS CLIENT_URL and SMTP_HOST, SMTP_FROM, SMTP_USER, SMTP_PASS.",
+      "Production requires HTTPS CLIENT_URL and credentials for the selected mail provider.",
     );
   return cfg;
 }

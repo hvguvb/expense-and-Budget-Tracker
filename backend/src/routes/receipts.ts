@@ -1,7 +1,7 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
-import { mkdir, open, readdir, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { Ledger } from "../models/finance.js";
@@ -18,6 +18,8 @@ import {
   receiptFolder as folder,
   removeReceipt as remove,
   safeReceiptKey as safeKey,
+  putReceipt,
+  readReceipt,
 } from "../services/finance/receiptFiles.js";
 
 // Only reap old generated files. The grace period protects uploads in flight and
@@ -130,17 +132,15 @@ receiptRoutes.post(
       req.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() || "",
       req.body,
     );
-    await mkdir(folder(), { recursive: true, mode: 0o700 });
+    const existing = await Ledger.findOne({
+      _id: expenseId,
+      userId: res.locals.owner,
+      type: "expense",
+    }).select("__v");
+    if (!existing) throw missing();
+    revision(existing.__v, query.version);
     const key = randomUUID();
-    const file = await open(path.join(folder(), key), "wx", 0o600);
-    try {
-      await file.writeFile(req.body);
-      await file.close();
-    } catch (error) {
-      await file.close().catch(() => {});
-      await remove(key);
-      throw error;
-    }
+    await putReceipt(key, req.body, mime);
     let old: string | undefined;
     let result;
     try {
@@ -184,9 +184,9 @@ receiptRoutes.get("/receipts/:id", async (req, res) => {
     "Content-Disposition": "attachment",
     "X-Content-Type-Options": "nosniff",
   });
-  res.sendFile(path.join(folder(), row.receipt.key), (err) => {
-    if (err && !res.headersSent) res.status(404).end();
-  });
+  const bytes = await readReceipt(row.receipt.key);
+  if (!bytes) throw missing();
+  res.send(bytes);
 });
 receiptRoutes.delete("/receipts/:id", async (req, res) => {
   const expenseId = id.parse(req.params.id);

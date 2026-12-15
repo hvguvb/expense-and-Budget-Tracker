@@ -5,7 +5,6 @@ import { exportAccount, requestDeletion } from "../services/privacy.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import mongoose from "mongoose";
 import type { AuthConfig } from "../config/auth.js";
@@ -56,7 +55,7 @@ export function financeRoutes(cfg: AuthConfig) {
   const router = express.Router(),
     cookies = browserCookies(cfg);
   router.use((_req, res, next) => {
-    res.set({ "Cache-Control": "no-store", "X-Request-ID": randomUUID() });
+    res.set("Cache-Control", "no-store");
     next();
   });
   router.use(

@@ -27,6 +27,8 @@ test("settings and notifications work on desktop and mobile", async ({
     join(tmpdir(), "tracker-settings-receipts-"),
   );
   const oldDir = process.env.RECEIPTS_DIR;
+  const oldStorage = process.env.RECEIPT_STORAGE;
+  process.env.RECEIPT_STORAGE = "disk";
   process.env.RECEIPTS_DIR = receiptDir;
   const shell = express(),
     server = createServer(shell),
@@ -206,6 +208,8 @@ test("settings and notifications work on desktop and mobile", async ({
     await db.stop();
     if (oldDir === undefined) delete process.env.RECEIPTS_DIR;
     else process.env.RECEIPTS_DIR = oldDir;
+    if (oldStorage === undefined) delete process.env.RECEIPT_STORAGE;
+    else process.env.RECEIPT_STORAGE = oldStorage;
     await rm(receiptDir, { recursive: true, force: true });
   }
 });

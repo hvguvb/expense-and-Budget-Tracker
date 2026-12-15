@@ -11,8 +11,11 @@ import {
 import { authConfig } from "./config/auth.js";
 import { reapReceipts } from "./routes/receipts.js";
 import { processRules } from "./services/planning/recurring.js";
-const auth = authConfig(process.env);
+import { access, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { verifyReceiptStorage } from "./services/finance/receiptFiles.js";
 const config = loadEnv(process.env);
+const auth = authConfig(process.env);
 let server: Server | undefined;
 let stopping = false;
 let scheduler: ReturnType<typeof setInterval> | undefined;
@@ -22,7 +25,13 @@ let receiptCleanup: Promise<void> | undefined;
 function runReceiptCleanup() {
   if (receiptCleanup || stopping) return;
   receiptCleanup = purgeDueAccounts()
-    .then(() => reapReceipts())
+    // A restored or misconfigured database must never cause the live disk's
+    // unreferenced receipts to be automatically removed.
+    .then(() =>
+      config.NODE_ENV === "production" || config.RECEIPT_STORAGE !== "disk"
+        ? undefined
+        : reapReceipts(),
+    )
     .catch(() => {
       console.error("Receipt cleanup failed");
     })
@@ -46,15 +55,15 @@ async function shutdown() {
   stopping = true;
   if (scheduler) clearInterval(scheduler);
   if (receiptTimer) clearInterval(receiptTimer);
-  await Promise.all([running, receiptCleanup]);
   try {
     if (server?.listening) {
       const active = server;
       const deadline = setTimeout(() => active.closeAllConnections(), 5000);
       try {
-        await new Promise<void>((resolve, reject) =>
+        const closed = new Promise<void>((resolve, reject) =>
           active.close((error) => (error ? reject(error) : resolve())),
         );
+        await Promise.all([closed, running, receiptCleanup]);
       } finally {
         clearTimeout(deadline);
       }
@@ -64,6 +73,13 @@ async function shutdown() {
   }
 }
 async function start() {
+  if (config.RECEIPT_STORAGE === "supabase") await verifyReceiptStorage();
+  if (config.NODE_ENV === "production" && config.RECEIPT_STORAGE === "disk") {
+    const directory = config.RECEIPTS_DIR!;
+    if (!(await stat(directory)).isDirectory())
+      throw new Error("RECEIPTS_DIR must be a directory");
+    await access(directory, constants.R_OK | constants.W_OK | constants.X_OK);
+  }
   await connectDatabase(config.MONGODB_URI);
   await requireTransactions();
   if (stopping) {
@@ -85,10 +101,24 @@ async function start() {
 }
 for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, () => void shutdown());
+for (const event of ["uncaughtException", "unhandledRejection"] as const)
+  process.once(event, () => {
+    console.error(`Fatal ${event}; shutting down`);
+    process.exitCode = 1;
+    void shutdown().catch(() => {
+      process.exitCode = 1;
+    });
+  });
 try {
   await start();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "Startup failed");
+  console.error(
+    config.NODE_ENV === "production"
+      ? "Startup failed; check service configuration and dependencies"
+      : error instanceof Error
+        ? error.message
+        : "Startup failed",
+  );
   process.exitCode = 1;
   await disconnectDatabase();
 }

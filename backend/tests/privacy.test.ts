@@ -19,7 +19,9 @@ import {
 import { actor, app } from "./financeFixture.js";
 let db: MongoMemoryReplSet, dir: string;
 const password = "long testing password";
+const oldStorage = process.env.RECEIPT_STORAGE;
 beforeAll(async () => {
+  process.env.RECEIPT_STORAGE = "disk";
   dir = await mkdtemp(path.join(tmpdir(), "tracker-privacy-"));
   process.env.RECEIPTS_DIR = dir;
   db = await MongoMemoryReplSet.create({
@@ -32,6 +34,8 @@ afterAll(async () => {
   await disconnectDatabase();
   await db?.stop();
   delete process.env.RECEIPTS_DIR;
+  if (oldStorage === undefined) delete process.env.RECEIPT_STORAGE;
+  else process.env.RECEIPT_STORAGE = oldStorage;
   await rm(dir, { recursive: true, force: true });
 });
 async function setup() {
